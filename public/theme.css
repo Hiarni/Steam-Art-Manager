@@ -1,0 +1,171 @@
+/**
+ * Steam Art Manager is a tool for setting the artwork of your Steam library.
+ * Copyright (C) 2024 Travis Lane (Tormak)
+ * 
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>
+ */
+:root {
+	--selection-color: #3891ff7a;
+
+	--link-color: #00bbff;
+	--link-color-visited: #005eff;
+
+	--warning: #e24a4a;
+	--warning-hover: #e13525;
+
+  --error-snackbar-background: 255 180 171;
+  --error-snackbar-text: 105 0 5;
+  
+  --info-snackbar-background: 232 224 232;
+  --info-snackbar-text: 51 47 53;
+
+
+	--success: #36ff04;
+}
+
+@media (prefers-color-scheme: light) {
+  [data-theme="auto"] {
+    --highlight: #7ebede;
+    --highlight-hover: #7cb7d4;
+
+    --highlight-transparent: #008be29d;
+    
+    --font-color: #0e0e0e;
+    --shadow: #868383;
+    
+    --background-dark: #f3f3f3;
+    --background-dark-hover: #e4e4e4;
+
+    --background: #dfdfdf;
+    --background-hover: #d9d9d9;
+
+    --foreground: #cdcdcd;
+    --foreground-hover: #c1c1c1;
+
+    --foreground-light: #a1a1a1;
+    --foreground-light_rgb: 171, 171, 171;
+    --foreground-light-hover: #b1b1b1;
+    
+      
+    --save: #7ebede;
+    --save-hover: #7cb7d4;
+
+    --sgdb-animated-color: #f38c0d;
+    
+    --tooltip-background: var(--background-dark);
+    --tooltip-border: rgba(0, 8, 16, .2);
+    --tooltip-border-arrow: rgba(0, 8, 16, .3);
+    --tooltip-shadow: rgba(0, 8, 16, .08);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"] {
+    --highlight: #04e200;
+    --highlight-hover: #05FF00;
+
+    --highlight-transparent: #04e2009d;
+
+    --font-color: #e7e7e7;
+    --shadow: #0e0e0e;
+
+    --background-dark: #161616;
+
+    --background: #1d1d1d;
+    --background-hover: #222222;
+
+    --foreground: #2b2b2b;
+    --foreground-hover: #363636;
+
+    --foreground-light: #444444;
+    --foreground-light_rgb: 68, 68, 68;
+    --foreground-light-hover: #505050;
+    
+    --save: #18bb03;
+    --save-hover: #28c900;
+
+    --sgdb-animated-color: #e2a256;
+    
+    --tooltip-background: var(--background-dark);
+    --tooltip-border: rgba(68, 68, 68, 0.8);
+    --tooltip-border-arrow: rgba(75, 75, 75, 0.9);
+    --tooltip-shadow: rgba(0, 8, 16, .08);
+  }
+}
+
+[data-theme="dark"] {
+	--highlight: #04e200;
+	--highlight-hover: #05FF00;
+
+	--highlight-transparent: #04e2009d;
+
+	--font-color: #e7e7e7;
+	--shadow: #0e0e0e;
+
+	--background-dark: #161616;
+
+	--background: #1d1d1d;
+	--background-hover: #222222;
+
+	--foreground: #2b2b2b;
+	--foreground-hover: #363636;
+
+	--foreground-light: #444444;
+  --foreground-light_rgb: 68, 68, 68;
+	--foreground-light-hover: #505050;
+	
+	--save: #18bb03;
+	--save-hover: #28c900;
+
+	--sgdb-animated-color: #e2a256;
+  
+  --tooltip-background: var(--background-dark);
+  --tooltip-border: rgba(68, 68, 68, 0.8);
+  --tooltip-border-arrow: rgba(75, 75, 75, 0.9);
+  --tooltip-shadow: rgba(0, 8, 16, .08);
+}
+
+[data-theme="light"] {
+  --highlight: #7ebede;
+  --highlight-hover: #7cb7d4;
+
+	--highlight-transparent: #008be29d;
+  
+	--font-color: #0e0e0e;
+	--shadow: #868383;
+	
+	--background-dark: #f3f3f3;
+	--background-dark-hover: #e4e4e4;
+
+  --background: #dfdfdf;
+  --background-hover: #d9d9d9;
+
+  --foreground: #cdcdcd;
+  --foreground-hover: #c1c1c1;
+
+  --foreground-light: #a1a1a1;
+  --foreground-light_rgb: 171, 171, 171;
+  --foreground-light-hover: #b1b1b1;
+	
+	
+	--save: #7ebede;
+	--save-hover: #7cb7d4;
+
+	--sgdb-animated-color: #f38c0d;
+  
+  --tooltip-background: var(--background-dark);
+  --tooltip-border: rgba(0, 8, 16, .2);
+  --tooltip-border-arrow: rgba(0, 8, 16, .3);
+  --tooltip-shadow: rgba(0, 8, 16, .08);
+}
