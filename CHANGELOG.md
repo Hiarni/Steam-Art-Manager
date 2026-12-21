@@ -6,6 +6,12 @@ All notable changes to Steam Art Manager (SARM) will be recorded in this file.
 
 <!-- replace me with new updates! -->
 
+## v3.32.0
+
+Changes
+* first own build of this repo, based on Steam Art Manager 3.32.0
+* removed the automatic update check, the app no longer downloads updates from the original
+
 ## v3.31.0
 
 New Features

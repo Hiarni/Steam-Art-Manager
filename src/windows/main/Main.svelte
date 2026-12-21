@@ -7,10 +7,8 @@
     SettingsController,
   } from "@controllers";
   import { canSave, isOnline } from "@stores/AppState";
-  import { showUpdateModal, updateManifest } from "@stores/Modals";
   import { Window } from "@tauri-apps/api/window";
   import { exit } from "@tauri-apps/plugin-process";
-  import { check as checkUpdate } from "@tauri-apps/plugin-updater";
   import { onDestroy, onMount } from "svelte";
   import { Splitpanes, type IPaneSizingEvent } from "svelte-splitpanes";
 
@@ -84,12 +82,7 @@
       if (navigator.onLine) $isOnline = true;
     }
 
-    checkUpdate().then(async (update) => {
-      if (update && update.available) {
-        $updateManifest = update;
-        $showUpdateModal = true;
-      }
-
+    (async () => {
       await AppController.setup();
 
       if (!$isOnline) {
@@ -98,7 +91,7 @@
       }
 
       AppController.init();
-    });
+    })();
   });
 
   onDestroy(async () => {
