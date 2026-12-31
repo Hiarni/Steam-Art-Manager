@@ -1,4 +1,4 @@
-import { t } from "@i18n";
+import { english, t } from "@i18n";
 /**
  * Steam Art Manager is a tool for setting the artwork of your Steam library.
  * Copyright (C) 2024 Travis Lane (Tormak)
@@ -113,6 +113,12 @@ export class CacheController {
     await this.createDirIfNotExists(this.appCacheDirPath, "cache");
 
     this.gridCacheDirPath = await path.join(this.appCacheDirPath, "grids");
+    try {
+      // ? Closing the app doesn't leave enough time for this.
+      if (await fs.exists(this.gridCacheDirPath)) await this.invalidateCache();
+    } catch (e: any) {
+      LogController.warn(`Failed to clear the cache. Error: ${e?.message ?? e}`);
+    }
     await this.createDirIfNotExists(this.gridCacheDirPath, "grids cache");
 
     this.selectedGridCacheDirPath = await path.join(this.appCacheDirPath, "selected-grids");
@@ -151,10 +157,10 @@ export class CacheController {
    * @param gridId The id of the grid that's being fetched.
    * @param imageURL The url of the image to get.
    * @param useCoreFile Whether or not to log to the core log file.
+   * @param type The type of the grid. Defaults to the selected one.
    * ? Logging complete.
    */
-  static async getGridImage(gridId: string, imageURL: string, useCoreFile = true): Promise<string> {
-    const type = get(gridType)
+  static async getGridImage(gridId: string, imageURL: string, useCoreFile = true, type = get(gridType)): Promise<string> {
     const requestTimeout = get(requestTimeoutLength);
     // logToFile(`Fetching image ${imageURL}...`, useCoreFile);
     const fileName = imageURL.substring(imageURL.lastIndexOf("/") + 1);
@@ -188,12 +194,28 @@ export class CacheController {
     return localImagePath;
   }
 
+  /**
+   * Gets the path of the copy that is kept of a selected grid.
+   */
+  private static async getSelectedGridPath(appId: string, type: GridTypes, imageURL: string): Promise<string> {
+    // ? "?" is not allowed in file names.
+    const fileName = imageURL.substring(imageURL.lastIndexOf("/") + 1).split("?")[0];
+    return await path.join(this.selectedGridCacheDirPath, appId, type, fileName);
+  }
+
+  /**
+   * Uses the copy of a grid that was selected before, so that it doesn't have to be downloaded again.
+   */
+  static async restoreSelectedGrid(appId: string, type: GridTypes, imageURL: string): Promise<void> {
+    const selectedPath = await this.getSelectedGridPath(appId, type, imageURL);
+    const cachePath = await path.join(this.gridCacheDirPath, type, imageURL.substring(imageURL.lastIndexOf("/") + 1));
+
+    if (await fs.exists(selectedPath) && !(await fs.exists(cachePath))) await RustInterop.copyCachedGrid(selectedPath, cachePath);
+  }
+
   static async cacheSelectedGrid(appId: string, type: GridTypes, image: SGDBImage, localPath: string): Promise<void> {
     const selectedGrids = get(userSelectedGrids);
-    const imageURL = image.url.toString();
-    const fileName = imageURL.substring(imageURL.lastIndexOf("/") + 1);
-
-    const destPath = await path.join(this.selectedGridCacheDirPath, appId, type, fileName);
+    const destPath = await this.getSelectedGridPath(appId, type, image.url.toString());
     await RustInterop.copyCachedGrid(localPath, destPath);
 
     selectedGrids[appId] = selectedGrids[appId] ?? {}
@@ -490,7 +512,7 @@ export class CacheController {
           const appidInt = parseInt(appid);
           let gameName: string;
           let isSteamGame = true;
-          let message = "";
+          let message: (translate: typeof t) => string;
 
           if (steamGameNameMap[appid]) {
             gameName = steamGameNameMap[appid];
@@ -526,20 +548,20 @@ export class CacheController {
     
                 gridsCopy[appid][selectedGridType] = localPath;
               
-                message = t("Applied {0} to {1}.", t(selectedGridType), gameName);
+                message = (translate) => translate("Applied {0} to {1}.", translate(selectedGridType), gameName);
               } else {
-                message = t("Failed to apply {0} to {1}.", t(selectedGridType), gameName);
+                message = (translate) => translate("Failed to apply {0} to {1}.", translate(selectedGridType), gameName);
               }
             } else {
-              message = t("No {0} with these filters for {1}.", t(gridTypePlural(selectedGridType)), gameName);
+              message = (translate) => translate("No {0} with these filters for {1}.", translate(gridTypePlural(selectedGridType)), gameName);
             }
           } catch (e: any) {
             // ? One game must not stop the whole batch.
-            message = t("Failed to apply {0} to {1}. Error: {2}", t(selectedGridType), gameName, `${e?.message ?? e}`);
+            message = (translate) => translate("Failed to apply {0} to {1}. Error: {2}", translate(selectedGridType), gameName, `${e?.message ?? e}`);
           }
 
-          batchApplyMessage.set(message);
-          LogController.batchApplyLog(message);
+          batchApplyMessage.set(message(t));
+          LogController.batchApplyLog(message(english));
           LogController.batchApplyLog("\n");
 
           numFinished++;
@@ -548,7 +570,8 @@ export class CacheController {
       }
     }
 
-    if (wasCancelled) {
+    // ? It could have been cancelled during the last grid.
+    if (wasCancelled || get(batchApplyWasCancelled)) {
       get(showInfoSnackbar)({ message: t("Batch Apply Cancelled.") });
       LogController.batchApplyLog("Batch Apply Cancelled.");
       showBatchApplyProgress.set(false);
@@ -583,7 +606,7 @@ export class CacheController {
    * ? Logging complete.
    */
   static async invalidateSelectedCache(): Promise<void> {
-    await fs.remove(this.selectedGridCacheDirPath, { recursive: true });
+    if (await fs.exists(this.selectedGridCacheDirPath)) await fs.remove(this.selectedGridCacheDirPath, { recursive: true });
     userSelectedGrids.set({});
     LogController.log("Cleared selected grids cache.");
   }
