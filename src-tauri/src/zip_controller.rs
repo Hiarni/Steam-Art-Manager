@@ -1,4 +1,8 @@
-use crate::{logger, steam::local_files::file_paths};
+use crate::{
+    handle_changes::{original_backup_path, replace_steam_icon, with_suffix},
+    logger,
+    steam::local_files::file_paths,
+};
 
 use std::{
     error::Error,
@@ -53,6 +57,23 @@ pub fn parse_grid_name(grid_name: &str) -> Option<(String, String, String)> {
     }
 
     return Some((id.to_owned(), grid_type.to_owned(), extension.to_owned()));
+}
+
+/// The type of a Steam game's own icon in a zip. It isn't located in the grids folder like all others.
+/// ? Must differ from "icon", older exports contain unused files with that type.
+const LIBRARY_ICON_TYPE: &str = "libraryicon";
+
+/// Gets the app id of an entry that is the icon of a Steam game.
+fn get_library_icon_id(entry_name: &str) -> Option<String> {
+    let filename = entry_name.rsplit(['/', '\\']).next()?;
+    let (name, _) = filename.rsplit_once('.')?;
+    let id = name
+        .strip_prefix("steam__")?
+        .strip_suffix(LIBRARY_ICON_TYPE)?
+        .strip_suffix("__")?;
+
+    let is_valid = is_image_entry(filename) && id.bytes().all(|byte| byte.is_ascii_digit());
+    return is_valid.then(|| id.to_owned());
 }
 
 /// Encodes a shortcut's name, so it can be used as a part of a file name.
@@ -134,12 +155,13 @@ fn get_import_grid_name(
     ));
 }
 
-/// Writes all grids to a zip file. Returns the number of entries and of the skipped files.
+/// Writes all grids and the replaced icons of Steam games to a zip file. Returns the number of entries and of the skipped files.
 fn write_grids_zip(
     grids_dir_path: &Path,
     zip_file: File,
     platform_id_map: &Map<String, Value>,
     id_name_map: &Map<String, Value>,
+    library_icons: &Map<String, Value>,
 ) -> Result<(usize, usize), Box<dyn Error>> {
     let mut zip_writer: zip::ZipWriter<File> = zip::ZipWriter::new(zip_file);
     let entry_options =
@@ -171,6 +193,21 @@ fn write_grids_zip(
         num_entries += 1;
     }
 
+    for (id, path) in library_icons {
+        let path = path.as_str().unwrap_or("");
+        // ? Only icons that were replaced have a backup of the original.
+        let is_replaced = original_backup_path(path).exists()
+            && fs::metadata(path).is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0);
+        let Some((_, extension)) = path.rsplit_once('.').filter(|_| is_replaced) else {
+            continue;
+        };
+
+        let export_name = format!("steam__{}__{}.{}", id, LIBRARY_ICON_TYPE, extension);
+        zip_writer.start_file(export_name, entry_options)?;
+        io::copy(&mut File::open(path)?, &mut zip_writer)?;
+        num_entries += 1;
+    }
+
     zip_writer.finish()?.sync_all()?;
 
     return Ok((num_entries, num_skipped));
@@ -182,6 +219,7 @@ fn generate_grids_zip(
     zip_file_path: &Path,
     platform_id_map: &Map<String, Value>,
     id_name_map: &Map<String, Value>,
+    library_icons: &Map<String, Value>,
 ) -> Result<(usize, usize), Box<dyn Error>> {
     let mut temp_name = zip_file_path.as_os_str().to_owned();
     temp_name.push(".part");
@@ -189,7 +227,9 @@ fn generate_grids_zip(
 
     let result = File::create(&temp_path)
         .map_err(Box::from)
-        .and_then(|file| write_grids_zip(grids_dir_path, file, platform_id_map, id_name_map))
+        .and_then(|file| {
+            write_grids_zip(grids_dir_path, file, platform_id_map, id_name_map, library_icons)
+        })
         .and_then(|(num_entries, num_skipped)| {
             if num_entries == 0 {
                 return Err("There are no grids to export.".into());
@@ -264,11 +304,14 @@ fn is_image_entry(entry_name: &str) -> bool {
 
 /// Unpacks all grids next to their targets, without touching any existing image.
 /// Adds the platform, app id and file name of each one to the list, also if it fails.
+/// Icons of Steam games are added to their own list with the path they replace.
 fn stage_grids(
     grids_dir_path: &Path,
     zip_file_path: &Path,
     name_id_map: &Map<String, Value>,
+    library_icons: &Map<String, Value>,
     staged: &mut Vec<(String, String, String)>,
+    staged_icons: &mut Vec<String>,
 ) -> Result<usize, Box<dyn Error>> {
     let mut zip_reader = zip::ZipArchive::new(BufReader::new(File::open(zip_file_path)?))?;
     let mut num_skipped = 0;
@@ -280,8 +323,28 @@ fn stage_grids(
             continue;
         }
 
-        let grid = get_import_grid_name(zip_file.name(), name_id_map)
-            .filter(|_| zip_file.size() > 0 && zip_file.size() <= MAX_IMPORT_SIZE);
+        let has_valid_size = zip_file.size() > 0 && zip_file.size() <= MAX_IMPORT_SIZE;
+
+        if let Some(id) = get_library_icon_id(zip_file.name()) {
+            let target = library_icons.get(&id).and_then(Value::as_str);
+            let Some(target) = target.filter(|_| has_valid_size) else {
+                num_skipped += 1;
+                continue;
+            };
+
+            if let Some(parent) = Path::new(target).parent() {
+                fs::create_dir_all(parent)?;
+            }
+            staged_icons.retain(|other| other != target);
+            staged_icons.push(target.to_owned());
+
+            let mut file = File::create(with_suffix(target, ".sarm-tmp"))?;
+            io::copy(&mut (&mut zip_file).take(MAX_IMPORT_SIZE), &mut file)?;
+            continue;
+        }
+
+        let grid =
+            get_import_grid_name(zip_file.name(), name_id_map).filter(|_| has_valid_size);
         let Some((platform, appid, file_name)) = grid else {
             num_skipped += is_image_entry(zip_file.name()) as usize;
             continue;
@@ -299,14 +362,16 @@ fn stage_grids(
     return Ok(num_skipped);
 }
 
-/// Sets the users grids from a Grids zip file. Nothing is changed if the zip can't be read completely.
+/// Sets the users grids and the icons of Steam games from a Grids zip file. Nothing is changed if the zip can't be read completely.
 fn set_grids_from_zip(
     grids_dir_path: &Path,
     zip_file_path: &Path,
     name_id_map: &Map<String, Value>,
+    library_icons: &Map<String, Value>,
 ) -> Result<ImportResult, Box<dyn Error>> {
     let temp_path = |file_name: &str| grids_dir_path.join(format!("{}.sarm-tmp", file_name));
     let mut staged: Vec<(String, String, String)> = Vec::new();
+    let mut staged_icons: Vec<String> = Vec::new();
     let mut result = ImportResult::default();
 
     // ? They are left behind if the app is closed during an import.
@@ -317,11 +382,23 @@ fn set_grids_from_zip(
         }
     }
 
-    match stage_grids(grids_dir_path, zip_file_path, name_id_map, &mut staged) {
+    let stage_res = stage_grids(
+        grids_dir_path,
+        zip_file_path,
+        name_id_map,
+        library_icons,
+        &mut staged,
+        &mut staged_icons,
+    );
+
+    match stage_res {
         Ok(num_skipped) => result.num_skipped = num_skipped,
         Err(err) => {
             for (_, _, file_name) in &staged {
                 let _ = fs::remove_file(temp_path(file_name));
+            }
+            for target in &staged_icons {
+                let _ = fs::remove_file(with_suffix(target, ".sarm-tmp"));
             }
             return Err(err);
         }
@@ -350,6 +427,19 @@ fn set_grids_from_zip(
     }
 
     result.num_imported = imported_files.len();
+
+    for target in staged_icons {
+        let temp_path = with_suffix(&target, ".sarm-tmp");
+
+        if let Err(err) = replace_steam_icon(&temp_path, &target) {
+            let _ = fs::remove_file(&temp_path);
+            result.errors.push(format!("Failed to replace {}: {}", target, err));
+            result.num_skipped += 1;
+            continue;
+        }
+        result.num_imported += 1;
+    }
+
     result.errors.extend(remove_replaced_grids(grids_dir_path, &imported_files));
 
     return Ok(result);
@@ -365,6 +455,7 @@ pub async fn export_grids_to_zip(
     steam_active_user_id: String,
     platform_id_map: Map<String, Value>,
     id_name_map: Map<String, Value>,
+    library_icons: Map<String, Value>,
     title: String,
 ) -> Result<Option<usize>, String> {
     let file_dialog = app_handle
@@ -394,6 +485,7 @@ pub async fn export_grids_to_zip(
             Path::new(&zip_path_str),
             &platform_id_map,
             &id_name_map,
+            &library_icons,
         )
         .map_err(|err| err.to_string());
 
@@ -434,6 +526,7 @@ pub async fn import_grids_from_zip(
     steam_path: String,
     steam_active_user_id: String,
     name_id_map: Map<String, Value>,
+    library_icons: Map<String, Value>,
     title: String,
 ) -> Result<(bool, Map<String, Value>, usize), String> {
     let file_dialog = app_handle
@@ -464,7 +557,7 @@ pub async fn import_grids_from_zip(
         let grids_dir_path =
             file_paths::get_grids_directory(&app_handle, steam_path, steam_active_user_id);
         let import_res =
-            set_grids_from_zip(Path::new(&grids_dir_path), zip_path, &name_id_map)
+            set_grids_from_zip(Path::new(&grids_dir_path), zip_path, &name_id_map, &library_icons)
                 .map_err(|err| err.to_string());
 
         match import_res {
@@ -593,6 +686,7 @@ mod tests {
                 .as_object()
                 .unwrap(),
             json!({ "20": name }).as_object().unwrap(),
+            &Map::new(),
         )
         .unwrap();
         assert_eq!(num_exported, (3, 1));
@@ -601,6 +695,7 @@ mod tests {
             &dir.join("other"),
             &zip_path,
             json!({ name: "77" }).as_object().unwrap(),
+            &Map::new(),
         )
         .unwrap();
 
@@ -624,7 +719,7 @@ mod tests {
 
         // The second one has grids, but the games aren't known.
         for grids_dir in ["missing", "grid"] {
-            let res = generate_grids_zip(&dir.join(grids_dir), &zip_path, &Map::new(), &Map::new());
+            let res = generate_grids_zip(&dir.join(grids_dir), &zip_path, &Map::new(), &Map::new(), &Map::new());
 
             assert!(res.is_err());
             assert_eq!(fs::read_to_string(&zip_path).unwrap(), "previous");
@@ -655,7 +750,7 @@ mod tests {
         writer.write_all(b"new").unwrap();
         writer.finish().unwrap();
 
-        let result = set_grids_from_zip(&grids, &zip_path, &Map::new()).unwrap();
+        let result = set_grids_from_zip(&grids, &zip_path, &Map::new(), &Map::new()).unwrap();
         assert!(result.icons["77"].as_str().unwrap().ends_with("77_icon.png"));
         assert_eq!(result.errors.len(), 1);
         fs::remove_dir(grids.join("10p.gif")).unwrap();
@@ -697,12 +792,152 @@ mod tests {
         let broken_path = dir.join("broken.zip");
         fs::write(&broken_path, bytes).unwrap();
 
-        assert!(set_grids_from_zip(&grids, &broken_path, &Map::new()).is_err());
+        assert!(set_grids_from_zip(&grids, &broken_path, &Map::new(), &Map::new()).is_err());
         assert_eq!(file_names(&grids), ["10p.png"]);
 
-        let result = set_grids_from_zip(&grids, &zip_path, &Map::new()).unwrap();
+        let result = set_grids_from_zip(&grids, &zip_path, &Map::new(), &Map::new()).unwrap();
         assert_eq!((result.num_imported, result.num_skipped), (2, 1));
         assert_eq!(file_names(&grids), ["10p.png", "11p.jpg", "12p.jpg"]);
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn write_zip(zip_path: &Path, entries: &[(&str, &str)]) {
+        let options =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        let mut writer = zip::ZipWriter::new(File::create(zip_path).unwrap());
+        for (name, contents) in entries {
+            writer.start_file(*name, options).unwrap();
+            writer.write_all(contents.as_bytes()).unwrap();
+        }
+        writer.finish().unwrap();
+    }
+
+    #[test]
+    fn icons_of_steam_games_can_be_restored() {
+        let dir = test_dir("libraryicons");
+        let path = |name: &str| dir.join(name).to_string_lossy().to_string();
+        let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+        for (name, contents) in [
+            ("a.jpg", "own"),
+            ("a.jpg.sarm-original", "original"),
+            ("b.jpg", "never replaced"),
+            ("d.jpg.sarm-original", "own one is gone"),
+            // Must not collide with the icon from the library cache.
+            ("grid/10_icon.jpg", "unused"),
+        ] {
+            fs::write(dir.join(name), contents).unwrap();
+        }
+
+        let zip_path = dir.join("export.zip");
+        let icons = json!({ "10": path("a.jpg"), "11": path("b.jpg"), "12": path("d.jpg") });
+        let num_exported = generate_grids_zip(
+            &dir.join("grid"),
+            &zip_path,
+            json!({ "10": "steam" }).as_object().unwrap(),
+            &Map::new(),
+            icons.as_object().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(num_exported, (2, 0));
+
+        // The game has another icon file now, and one without any.
+        fs::write(dir.join("new.jpg"), "new original").unwrap();
+        for target in ["new.jpg", "missing/new.jpg"] {
+            let icons = json!({ "10": path(target) });
+            for _ in 0..2 {
+                let result = set_grids_from_zip(
+                    &dir.join("other"),
+                    &zip_path,
+                    &Map::new(),
+                    icons.as_object().unwrap(),
+                )
+                .unwrap();
+                assert_eq!((result.num_imported, result.num_skipped), (2, 0));
+                assert!(result.icons.is_empty() && result.errors.is_empty());
+                assert_eq!(read(target), "own");
+            }
+        }
+        assert_eq!(read("new.jpg.sarm-original"), "new original");
+        assert_eq!(read("missing/new.jpg.sarm-original"), "");
+
+        // Without a known icon there is no place for it.
+        let result =
+            set_grids_from_zip(&dir.join("other"), &zip_path, &Map::new(), &Map::new()).unwrap();
+        assert_eq!((result.num_imported, result.num_skipped), (1, 1));
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn broken_zip_keeps_the_icons_of_steam_games() {
+        let dir = test_dir("brokenicons");
+        let icon = dir.join("a.jpg");
+        fs::write(&icon, "current").unwrap();
+        let icons = json!({ "10": icon.to_string_lossy() });
+        let zip_path = dir.join("import.zip");
+        write_zip(
+            &zip_path,
+            &[("steam__10__libraryicon.jpg", "own"), ("11p.jpg", "damaged")],
+        );
+        let mut bytes = fs::read(&zip_path).unwrap();
+        let position = bytes.windows(7).position(|part| part == b"damaged").unwrap();
+        bytes[position] = b'X';
+        fs::write(&zip_path, bytes).unwrap();
+
+        let res = set_grids_from_zip(
+            &dir.join("other"),
+            &zip_path,
+            &Map::new(),
+            icons.as_object().unwrap(),
+        );
+        assert!(res.is_err());
+        assert_eq!(fs::read_to_string(&icon).unwrap(), "current");
+        assert_eq!(file_names(&dir), ["a.jpg", "grid", "import.zip", "other"]);
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn exports_of_older_versions_can_be_imported() {
+        let dir = test_dir("old");
+        let icon = dir.join("a.jpg");
+        fs::write(&icon, "current").unwrap();
+        let icons = json!({ "10": icon.to_string_lossy() });
+        let zip_path = dir.join("import.zip");
+        // Entry names of exports up to version 3.34.1, and plain file names from before that.
+        write_zip(
+            &zip_path,
+            &[
+                ("steam__10__capsule.png", "x"),
+                ("steam__10__widecapsule.jpg", "x"),
+                ("steam__10__hero.png", "x"),
+                ("steam__10__logo.png", "x"),
+                ("steam__10__logoposition.json", "{}"),
+                ("steam__10__icon.jpg", "unused"),
+                ("nonsteam__My Game%21__icon.png", "x"),
+                ("11p.png", "x"),
+            ],
+        );
+
+        let result = set_grids_from_zip(
+            &dir.join("other"),
+            &zip_path,
+            json!({ "My Game!": "77" }).as_object().unwrap(),
+            icons.as_object().unwrap(),
+        )
+        .unwrap();
+        assert_eq!((result.num_imported, result.num_skipped), (8, 0));
+        assert_eq!(result.icons.keys().collect::<Vec<_>>(), ["77"]);
+        assert_eq!(
+            file_names(&dir.join("other")),
+            [
+                "10.jpg", "10.json", "10_hero.png", "10_icon.jpg", "10_logo.png", "10p.png",
+                "11p.png", "77_icon.png"
+            ]
+        );
+        assert_eq!(fs::read_to_string(&icon).unwrap(), "current");
+        assert!(!original_backup_path(&icon.to_string_lossy()).exists());
 
         fs::remove_dir_all(dir).unwrap();
     }
@@ -720,7 +955,7 @@ mod tests {
         }
         writer.finish().unwrap();
 
-        let result = set_grids_from_zip(&dir.join("other"), &zip_path, &Map::new()).unwrap();
+        let result = set_grids_from_zip(&dir.join("other"), &zip_path, &Map::new(), &Map::new()).unwrap();
         assert_eq!((result.num_imported, result.num_skipped), (1, 1));
         assert_eq!(file_names(&dir.join("other")), ["1p.png"]);
 

@@ -120,14 +120,16 @@ export class RustInterop {
    * @param activeUserId The id of the active user.
    * @param platformIdMap A map of game/app ids to their platform.
    * @param idNameMap A map of shortcut ids to their name.
+   * @param libraryIcons A map of Steam app ids to the path of their icon in the library cache.
    * @returns A promise resolving to the number of skipped images, or null if it was cancelled.
    */
-  static async exportGridsToZip(activeUserId: string, platformIdMap: Record<string, string>, idNameMap: Record<string, string>): Promise<number | null> {
+  static async exportGridsToZip(activeUserId: string, platformIdMap: Record<string, string>, idNameMap: Record<string, string>, libraryIcons: Record<string, string>): Promise<number | null> {
     return await invoke<number | null>("export_grids_to_zip", {
       steamPath: RustInterop.steamPath,
       steamActiveUserId: activeUserId,
       platformIdMap: platformIdMap,
       idNameMap: idNameMap,
+      libraryIcons: libraryIcons,
       title: t("Save Grids Zip")
     });
   }
@@ -136,13 +138,15 @@ export class RustInterop {
    * Imports the active user's grids from a zip file.
    * @param activeUserId The id of the active user.
    * @param nameIdMap A map of shortcut names to their id.
+   * @param libraryIcons A map of Steam app ids to the path of their icon in the library cache.
    * @returns A promise resolving to a tuple of (success, map of shortcut icons that need to be written).
    */
-  static async importGridsFromZip(activeUserId: string, nameIdMap: Record<string, string>): Promise<[boolean, Record<string, string>, number]> {
+  static async importGridsFromZip(activeUserId: string, nameIdMap: Record<string, string>, libraryIcons: Record<string, string>): Promise<[boolean, Record<string, string>, number]> {
     const res = await invoke<[boolean, Record<string, string>, number]>("import_grids_from_zip", {
       steamPath: RustInterop.steamPath,
       steamActiveUserId: activeUserId,
       nameIdMap: nameIdMap,
+      libraryIcons: libraryIcons,
       title: t("Pick a Grids Zip")
     });
 

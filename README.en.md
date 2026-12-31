@@ -104,7 +104,7 @@ Every game has its own buttons: *Grids* shows all five images it has right now, 
 
 The buttons only show symbols, the name appears when you hover over them. In this order:
 
-- **Export / Import:** back up all artwork to a zip file or restore it from one. After an import you learn whether images were skipped. Custom icons of Steam games are not included, because Steam keeps them outside of the artwork folder.
+- **Export / Import:** back up all artwork to a zip file or restore it from one. After an import you learn whether images were skipped. Custom icons of Steam games are included, and older zip files can still be imported.
 - **Batch Apply:** set the first matching SteamGridDB image for all selected games, for the chosen art type or for all five with *All Grid Types*. Needs an internet connection and the SteamGridDB key.
 - **Manage Manual Games:** add Steam games the app does not find on its own, by search or by hand. They are loaded on every start.
 - **Clean Grids:** remove images that no longer belong to any game, for example from demos or deleted shortcuts. With *Custom* you choose the games yourself. The app asks before deleting if your list of games might be incomplete.

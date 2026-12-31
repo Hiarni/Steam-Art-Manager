@@ -57,14 +57,14 @@ fn is_in_dir(path: &str, dir: &Path) -> bool {
 }
 
 /// Appends a suffix to the file name of a path.
-fn with_suffix(path: &str, suffix: &str) -> PathBuf {
+pub fn with_suffix(path: &str, suffix: &str) -> PathBuf {
     let mut name = OsString::from(path);
     name.push(suffix);
     return PathBuf::from(name);
 }
 
 /// Path of the copy of an original Steam icon that was replaced.
-fn original_backup_path(path: &str) -> PathBuf {
+pub fn original_backup_path(path: &str) -> PathBuf {
     return with_suffix(path, ".sarm-original");
 }
 
@@ -198,6 +198,23 @@ fn back_up_original(target: &str, backup_path: &Path) -> io::Result<()> {
     return fs::File::create(backup_path).map(|_| ());
 }
 
+/// Moves an image over the icon of a Steam game. The original one is kept.
+pub fn replace_steam_icon(temp_path: &Path, target: &str) -> io::Result<()> {
+    let backup_path = original_backup_path(target);
+    let needs_backup = !backup_path.exists();
+    let backup_res = if needs_backup {
+        back_up_original(target, &backup_path)
+    } else {
+        Ok(())
+    };
+
+    let res = backup_res.and_then(|_| fs::rename(temp_path, target));
+    if res.is_err() && needs_backup {
+        let _ = fs::remove_file(&backup_path);
+    }
+    return res;
+}
+
 /// Brings back the original icon of a Steam game.
 fn restore_original(target: &str, backup_path: &Path) -> io::Result<()> {
     if fs::metadata(backup_path)?.len() > 0 {
@@ -249,20 +266,14 @@ fn apply_image_changes(
 
     for (temp_path, changed_path) in stage_images(changed_paths)? {
         let target = &changed_path.targetPath;
-        let backup_path = original_backup_path(target);
-
-        let needs_backup = !is_in_dir(target, grids_dir) && !backup_path.exists();
-        let backup_res = if needs_backup {
-            back_up_original(target, &backup_path)
+        let replace_res = if is_in_dir(target, grids_dir) {
+            fs::rename(&temp_path, target)
         } else {
-            Ok(())
+            replace_steam_icon(&temp_path, target)
         };
 
-        if let Err(err) = backup_res.and_then(|_| fs::rename(&temp_path, target)) {
+        if let Err(err) = replace_res {
             let _ = fs::remove_file(&temp_path);
-            if needs_backup {
-                let _ = fs::remove_file(&backup_path);
-            }
             errors.push(format!("Failed to replace {}: {}", target, err));
             failed.push(changed_path);
         }

@@ -646,6 +646,16 @@ export class AppController {
   }
 
   /**
+   * Gets the icon paths of all Steam games. They are located in Steam's library cache instead of the grids folder.
+   */
+  private static getLibraryIcons(): Record<string, string> {
+    const shortcutIds = get(steamShortcuts).map((shortcut) => shortcut.appid.toString());
+    const entries = Object.entries(get(originalAppLibraryCache)).map(([ appId, grids ]) => [ appId, grids[GridTypes.ICON] ]);
+
+    return Object.fromEntries(entries.filter(([ appId, path ]) => !!path && !shortcutIds.includes(appId!)));
+  }
+
+  /**
    * Prompts the user to select a .zip file containing steam game art.
    * ? Logging complete.
    */
@@ -663,7 +673,7 @@ export class AppController {
       const idsMapEntries = AppController.getUniqueShortcutNames(get(steamShortcuts)).map(([ shortcutId, name ]) => [ name, shortcutId ]);
       const shortcutIdsMap = Object.fromEntries(idsMapEntries);
 
-      [ succeeded, iconsToSet, numSkipped ] = await RustInterop.importGridsFromZip(get(activeUserId).toString(), shortcutIdsMap);
+      [ succeeded, iconsToSet, numSkipped ] = await RustInterop.importGridsFromZip(get(activeUserId).toString(), shortcutIdsMap, AppController.getLibraryIcons());
     } catch (e: any) {
       get(showErrorSnackbar)({ message: t("Import failed.") });
       LogController.error(`Import failed. ${e}`);
@@ -724,7 +734,7 @@ export class AppController {
     let numSkipped: number | null;
 
     try {
-      numSkipped = await RustInterop.exportGridsToZip(get(activeUserId).toString(), platformIdMap, shortcutNamesMap);
+      numSkipped = await RustInterop.exportGridsToZip(get(activeUserId).toString(), platformIdMap, shortcutNamesMap, AppController.getLibraryIcons());
     } catch (e: any) {
       get(showErrorSnackbar)({ message: t("Export failed.") });
       LogController.error(`Export failed. ${e}`);
