@@ -203,7 +203,8 @@ fn generate_grids_zip(
 }
 
 /// Removes the images that were replaced by an imported one with another file extension.
-fn remove_replaced_grids(grids_dir_path: &Path, imported_files: &[String]) -> io::Result<()> {
+/// Returns the errors, the import itself is already done.
+fn remove_replaced_grids(grids_dir_path: &Path, imported_files: &[String]) -> Vec<String> {
     let imported_files: Vec<String> = imported_files
         .iter()
         .map(|name| name.to_lowercase())
@@ -214,30 +215,31 @@ fn remove_replaced_grids(grids_dir_path: &Path, imported_files: &[String]) -> io
         .map(|(id, grid_type, _)| (id, grid_type))
         .collect();
 
-    for dir_entry in read_dir(grids_dir_path)? {
-        let entry = dir_entry?;
+    let mut errors: Vec<String> = Vec::new();
+
+    for entry in read_dir(grids_dir_path).into_iter().flatten().flatten() {
         let filename = entry.file_name().to_string_lossy().to_lowercase();
         let Some((id, grid_type, _)) = parse_grid_name(&filename) else {
             continue;
         };
 
-        if entry.file_type()?.is_file()
-            && !imported_files.contains(&filename)
-            && imported_grids.contains(&(id, grid_type))
-        {
-            fs::remove_file(entry.path())?;
+        if !imported_files.contains(&filename) && imported_grids.contains(&(id, grid_type)) {
+            if let Err(err) = fs::remove_file(entry.path()) {
+                errors.push(format!("Failed to remove the replaced {}: {}", filename, err));
+            }
         }
     }
 
-    return Ok(());
+    return errors;
 }
 
-/// Sets the users grids from a Grids zip file. Returns the number of imported grids and the new shortcut icons.
+/// Sets the users grids from a Grids zip file. Returns the number of imported grids, the new shortcut icons and
+/// the errors of old images that couldn't be removed.
 fn set_grids_from_zip(
     grids_dir_path: &Path,
     zip_file_path: &Path,
     name_id_map: &Map<String, Value>,
-) -> Result<(usize, Map<String, Value>), Box<dyn Error>> {
+) -> Result<(usize, Map<String, Value>, Vec<String>), Box<dyn Error>> {
     let mut icon_map: Map<String, Value> = Map::new();
     let mut imported_files: Vec<String> = Vec::new();
 
@@ -269,7 +271,8 @@ fn set_grids_from_zip(
             return Err(err.into());
         }
 
-        if platform == "nonsteam" && file_name.contains("_icon") {
+        // ? Files without a platform might belong to a shortcut, the frontend knows which ones do.
+        if platform != "steam" && file_name.contains("_icon") {
             icon_map.insert(
                 appid,
                 Value::String(dest_path.to_string_lossy().replace("\\", "/")),
@@ -278,9 +281,9 @@ fn set_grids_from_zip(
         imported_files.push(file_name);
     }
 
-    remove_replaced_grids(grids_dir_path, &imported_files)?;
+    let errors = remove_replaced_grids(grids_dir_path, &imported_files);
 
-    return Ok((imported_files.len(), icon_map));
+    return Ok((imported_files.len(), icon_map, errors));
 }
 
 #[tauri::command]
@@ -389,7 +392,10 @@ pub async fn import_grids_from_zip(
                 .map_err(|err| err.to_string());
 
         match import_res {
-            Ok((num_imported, icon_map)) => {
+            Ok((num_imported, icon_map, errors)) => {
+                for error in errors {
+                    logger::log_core(&app_handle, &error, 1);
+                }
                 logger::log_core(
                     &app_handle,
                     format!("Successfully imported {} grids.", num_imported).as_str(),
@@ -509,7 +515,7 @@ mod tests {
         .unwrap();
         assert_eq!(num_exported, (3, 1));
 
-        let (num_imported, icons) = set_grids_from_zip(
+        let (num_imported, icons, _) = set_grids_from_zip(
             &dir.join("other"),
             &zip_path,
             json!({ name: "77" }).as_object().unwrap(),
@@ -550,21 +556,30 @@ mod tests {
     fn imported_grids_replace_those_with_another_extension() {
         let dir = test_dir("extension");
         let grids = dir.join("other");
-        for file in ["10p.png", "10.json", "10_hero.png", "11p.png"] {
+        for file in ["10p.png", "10.json", "10_hero.png", "11p.png", "77_icon.jpg"] {
             fs::write(grids.join(file), "old").unwrap();
         }
+        // A folder can't be removed like a file.
+        fs::create_dir(grids.join("10p.gif")).unwrap();
         let zip_path = dir.join("import.zip");
         let mut writer = zip::ZipWriter::new(File::create(&zip_path).unwrap());
         writer
             .start_file("steam__10__capsule.jpg", SimpleFileOptions::default())
             .unwrap();
         writer.write_all(b"new").unwrap();
+        writer
+            .start_file("77_icon.png", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"new").unwrap();
         writer.finish().unwrap();
 
-        set_grids_from_zip(&grids, &zip_path, &Map::new()).unwrap();
+        let (_, icons, errors) = set_grids_from_zip(&grids, &zip_path, &Map::new()).unwrap();
+        assert!(icons["77"].as_str().unwrap().ends_with("77_icon.png"));
+        assert_eq!(errors.len(), 1);
+        fs::remove_dir(grids.join("10p.gif")).unwrap();
         assert_eq!(
             file_names(&grids),
-            ["10.json", "10_hero.png", "10p.jpg", "11p.png"]
+            ["10.json", "10_hero.png", "10p.jpg", "11p.png", "77_icon.png"]
         );
 
         fs::remove_dir_all(dir).unwrap();
@@ -583,7 +598,7 @@ mod tests {
         }
         writer.finish().unwrap();
 
-        let (num_imported, _) =
+        let (num_imported, _, _) =
             set_grids_from_zip(&dir.join("other"), &zip_path, &Map::new()).unwrap();
         assert_eq!(num_imported, 1);
         assert_eq!(file_names(&dir.join("other")), ["1p.png"]);

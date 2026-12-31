@@ -1,3 +1,4 @@
+use crate::handle_changes::get_original_path;
 use crate::logger;
 use crate::steam::local_files::file_paths;
 use crate::types::GRID_CACHE_TYPES;
@@ -132,12 +133,7 @@ fn add_library_file_to_cache(
         }
 
         // ? A replaced icon has the same path as the original one, only its backup tells the difference.
-        let backup_path = format!("{}.sarm-original", path_str);
-        let original_path = match fs::metadata(&backup_path) {
-            Ok(metadata) if metadata.len() == 0 => String::new(),
-            Ok(_) => backup_path,
-            Err(_) => path_str.clone(),
-        };
+        let original_path = get_original_path(&path_str);
 
         library_cache_entry.insert(type_key.to_owned(), Value::String(original_path));
         if !grid_cache_entry.contains_key(type_key) {

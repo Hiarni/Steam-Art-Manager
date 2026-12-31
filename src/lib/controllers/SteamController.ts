@@ -23,6 +23,11 @@ export class SteamController {
   static knownSteamAppIds: string[] = [];
 
   /**
+   * All loaded Steam apps, including those that aren't shown because they have no grids.
+   */
+  static loadedApps: GameStruct[] = [];
+
+  /**
    * Whether the known apps include those that were never played.
    */
   static knowsAllApps = false;
@@ -281,6 +286,7 @@ export class SteamController {
   static async getUserApps(): Promise<void> {
     const userId = get(activeUserId);
     this.knownSteamAppIds = [];
+    this.loadedApps = [];
     this.knowsAllApps = false;
 
     const libraryCacheDir = await RustInterop.getLibraryCacheDirectory();
@@ -297,6 +303,7 @@ export class SteamController {
     // ? The user was switched while loading.
     if (get(activeUserId) !== userId) return;
 
+    this.loadedApps = steamApps;
     originalSteamShortcuts.set(structuredClone(Object.values(shortcuts)));
     steamShortcuts.set(Object.values(shortcuts));
     

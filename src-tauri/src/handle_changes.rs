@@ -26,6 +26,8 @@ struct ChangedPath {
     oldPath: String,
     targetPath: String,
     sourcePath: String,
+    /// The image that is used once this one is removed. Only set for icons of Steam games.
+    originalPath: String,
 }
 
 /// Formats an error for the frontend.
@@ -61,6 +63,17 @@ fn with_suffix(path: &str, suffix: &str) -> PathBuf {
 /// Path of the copy of an original Steam icon that was replaced.
 fn original_backup_path(path: &str) -> PathBuf {
     return with_suffix(path, ".sarm-original");
+}
+
+/// Path of the original image. Empty if there was none before it got replaced.
+pub fn get_original_path(path: &str) -> String {
+    let backup_path = original_backup_path(path);
+
+    return match fs::metadata(&backup_path) {
+        Ok(metadata) if metadata.len() == 0 => String::new(),
+        Ok(_) => backup_path.to_string_lossy().to_string(),
+        Err(_) => path.to_owned(),
+    };
 }
 
 /// Removes a file, a missing file counts as removed.
@@ -137,6 +150,7 @@ fn filter_paths(
                 oldPath: old_path.replace("\\", "/"),
                 targetPath: target_path,
                 sourcePath: source_path.replace("\\", "/"),
+                originalPath: String::new(),
             });
         }
     }
@@ -252,10 +266,11 @@ fn apply_image_changes(
 
         if let Err(err) = remove_res {
             errors.push(format!("Failed to remove {}: {}", old_path, err));
-            // ? A new image is already in place, only the old one is left over.
-            if changed_path.targetPath == REMOVE {
-                failed.push(changed_path);
+            // ? Steam might prefer the old image if both exist. Without the new one, saving can be repeated.
+            if changed_path.targetPath != REMOVE {
+                let _ = fs::remove_file(&changed_path.targetPath);
             }
+            failed.push(changed_path);
         }
     }
 
@@ -386,8 +401,11 @@ pub async fn save_changes(
     .and_then(|changed_paths| {
         let (applied, mut errors) = apply_image_changes(&changed_paths, &grids_dir)?;
 
-        if let Err(err) = apply_logo_positions(&changed_logo_positions, &grids_dir) {
-            errors.push(err);
+        // ? The frontend only takes over the logo positions if everything was saved.
+        if errors.is_empty() {
+            if let Err(err) = apply_logo_positions(&changed_logo_positions, &grids_dir) {
+                errors.push(err);
+            }
         }
 
         let mut changed_icons =
@@ -403,6 +421,17 @@ pub async fn save_changes(
                 errors.push(err);
             }
         }
+
+        let applied = applied
+            .into_iter()
+            .map(|mut changed_path| {
+                let old_path = &changed_path.oldPath;
+                if changed_path.gridType == "Icon" && !is_in_dir(old_path, &grids_dir) {
+                    changed_path.originalPath = get_original_path(old_path);
+                }
+                return changed_path;
+            })
+            .collect::<Vec<ChangedPath>>();
 
         return Ok((applied, errors));
     });
@@ -655,6 +684,28 @@ mod tests {
         assert_eq!(applied[0].appId, "1");
         assert_eq!(dir.read("config/grid/1p.jpg").unwrap(), "new");
         assert!(!dir.grids.join("1p.png").exists());
+    }
+
+    #[test]
+    fn new_image_is_removed_if_the_old_one_stays() {
+        let dir = TestDir::new("locked");
+        let new = dir.write("new.jpg", "new");
+        // A folder can't be removed like a file.
+        let old = dir.grids.join("1p.png");
+        fs::create_dir_all(&old).unwrap();
+
+        let changed = filter_paths(
+            &dir.grids,
+            &serde_json::from_value(json!({ "1": { "Capsule": new } })).unwrap(),
+            &serde_json::from_value(json!({ "1": { "Capsule": old } })).unwrap(),
+            &Map::new(),
+        )
+        .unwrap();
+        let (applied, errors) = apply_image_changes(&changed, &dir.grids).unwrap();
+
+        assert_eq!((applied.len(), errors.len()), (0, 1));
+        assert!(old.exists());
+        assert!(!dir.grids.join("1p.jpg").exists());
     }
 
     #[test]

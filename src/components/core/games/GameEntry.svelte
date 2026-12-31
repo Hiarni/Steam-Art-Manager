@@ -3,9 +3,7 @@
   import type { Unsubscriber } from "svelte/store";
 
   import {
-    Platforms,
     appLibraryCache,
-    currentPlatform,
     customGameNames,
     gridType,
     hiddenGameIds,
@@ -49,12 +47,8 @@
   let hasCustomName = $derived(!!$customGameNames[game.appid]);
 
   let gridChanged = $derived(
-    $currentPlatform === Platforms.STEAM && $appLibraryCache[game.appid]
-      ? (!!$appLibraryCache[game.appid] &&
-          !$originalAppLibraryCache[game.appid]) ||
-          $appLibraryCache[game.appid][$gridType] !==
-            $originalAppLibraryCache[game.appid][$gridType]
-      : false,
+    ($appLibraryCache[game.appid]?.[$gridType] ?? "") !==
+      ($originalAppLibraryCache[game.appid]?.[$gridType] ?? ""),
   );
   let logoPosChanged = $derived(
     steamLogoPos

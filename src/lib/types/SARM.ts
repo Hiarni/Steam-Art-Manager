@@ -61,7 +61,8 @@ export type ChangedPath = {
   gridType: GridTypes,
   oldPath: string,
   targetPath: string,
-  sourcePath: string
+  sourcePath: string,
+  originalPath: string
 }
 
 export type DialogModalType = "INFO" | "WARNING" | "ERROR";

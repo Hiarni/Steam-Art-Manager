@@ -96,6 +96,7 @@ export class AppController {
     } catch (e: any) {
       get(showErrorSnackbar)({ message: "Failed to load games" });
       LogController.error(`Failed to load games. Error: ${e?.message ?? e}`);
+      canSave.set(AppController.hasUnsavedChanges());
     } finally {
       if (currentLoad === AppController.latestLoad) loadingGames.set(false);
     }
@@ -156,7 +157,7 @@ export class AppController {
     const currentShortcuts = get(steamShortcuts);
     const savedCache = succeeded ? structuredClone(writtenCache) : structuredClone(get(originalAppLibraryCache));
 
-    for (const { appId, gridType: type, oldPath, targetPath } of changedPaths) {
+    for (const { appId, gridType: type, oldPath, targetPath, originalPath } of changedPaths) {
       const isRemoved = targetPath === "REMOVE";
       const writtenShortcut = writtenShortcuts.find((shortcut) => shortcut.appid.toString() === appId);
       const writtenPath = writtenCache[appId]?.[type];
@@ -165,7 +166,7 @@ export class AppController {
       if (type === GridTypes.ICON && !writtenShortcut) {
         // ? Icons of Steam games are replaced in place, the original one is kept next to it.
         newPath = oldPath;
-        unfilteredCache[appId] = { ...unfilteredCache[appId], [type]: isRemoved ? oldPath : `${oldPath}.sarm-original` };
+        if (oldPath) unfilteredCache[appId] = { ...unfilteredCache[appId], [type]: originalPath };
       }
 
       savedCache[appId] = { ...savedCache[appId], [type]: newPath };
@@ -372,11 +373,13 @@ export class AppController {
   static clearCustomArtForGame(appId: string): void {
     const appCache = get(appLibraryCache);
     const shortcuts = get(steamShortcuts);
-    const platform = get(currentPlatform);
+    const shortcut = shortcuts.find((shortcut) => shortcut.appid.toString() === appId);
+    const originalShortcut = get(originalSteamShortcuts).find((shortcut) => shortcut.appid.toString() === appId);
+    // ? An icon that was set in Steam itself is none of the app's business.
+    const keepsIcon = !!shortcut && !AppController.isOwnIcon(appId, originalShortcut?.icon);
 
-    if (platform === Platforms.NON_STEAM) {
-      const shortcutToEdit = shortcuts.find((shortcut) => shortcut.appid.toString() === appId)!;
-      shortcutToEdit.icon = "";
+    if (shortcut) {
+      shortcut.icon = keepsIcon ? originalShortcut?.icon ?? "" : "";
       steamShortcuts.set(structuredClone(shortcuts));
     }
 
@@ -385,7 +388,7 @@ export class AppController {
       "Wide Capsule": "REMOVE",
       "Hero": "REMOVE",
       "Logo": "REMOVE",
-      "Icon": "REMOVE"
+      "Icon": keepsIcon ? get(originalAppLibraryCache)[appId]?.Icon : "REMOVE"
     };
     appLibraryCache.set(structuredClone(appCache));
 
@@ -583,7 +586,19 @@ export class AppController {
    * Reloads the grids from the user's grid folder. Discards unsaved changes.
    */
   static async reloadGrids(): Promise<void> {
-    await SteamController.getCacheData(get(steamGames), get(nonSteamGames));
+    const apps = SteamController.loadedApps;
+    const manualIds = get(manualSteamGames).map((game) => game.appid);
+    const libraryCache = await SteamController.getCacheData(apps, get(nonSteamGames));
+
+    // ? Games are only listed if they have images, that might have changed.
+    steamGames.set(apps.filter((app) => libraryCache[app.appid] && !manualIds.includes(app.appid)));
+  }
+
+  /**
+   * Checks if a shortcut's icon was set by the app.
+   */
+  private static isOwnIcon(appId: string, icon?: string): boolean {
+    return !!icon?.split(/[\\/]/).pop()?.startsWith(`${appId}_icon.`);
   }
 
   /**
@@ -596,10 +611,8 @@ export class AppController {
 
     for (const shortcut of shortcuts) {
       const appId = shortcut.appid.toString();
-      const fileName = shortcut.icon?.split(/[\\/]/).pop();
 
-      // ? Icons that weren't set by the app are none of its business.
-      if (!fileName?.startsWith(`${appId}_icon.`)) continue;
+      if (!AppController.isOwnIcon(appId, shortcut.icon)) continue;
       if (await fs.exists(shortcut.icon).catch(() => true)) continue;
 
       shortcut.icon = libraryCache[appId]?.Icon ?? "";
@@ -647,6 +660,8 @@ export class AppController {
     } catch (e: any) {
       get(showErrorSnackbar)({ message: "Import failed." });
       LogController.error(`Import failed. ${e}`);
+      // ? Some images might have been imported nevertheless.
+      await AppController.reloadGrids();
       return;
     }
 
