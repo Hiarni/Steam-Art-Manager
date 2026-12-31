@@ -42,7 +42,7 @@
 <div class="container" class:disabled>
   <div class="button-container">
     <div class="viewing-message">
-      Showing {resultsStart + 1} to {resultsEnd + 1} of {totalResults + 1}
+      Showing {Math.min(resultsStart + 1, totalResults)} to {resultsEnd} of {totalResults}
     </div>
     <IconButton
       label="First Page"
