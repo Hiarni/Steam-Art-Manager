@@ -75,7 +75,7 @@ export class CacheController {
   private static gridCacheDirPath: string;
   private static selectedGridCacheDirPath: string;
 
-  private static steamGridSteamAppIdMap: Record<string, number> = {};
+  private static steamGridSteamAppIdMap: Record<string, SGDBGame> = {};
 
   static apiKeyUnsub: Unsubscriber | undefined;
   static client?: SGDB;
@@ -352,13 +352,12 @@ export class CacheController {
     let chosenResult: SGDBGame | undefined;
     
     if (selectedPlatform === Platforms.STEAM && !isCustomName) {
-      let gameId = this.steamGridSteamAppIdMap[appId];
+      let gameInfo = this.steamGridSteamAppIdMap[appId];
 
-      if (!gameId) {
+      if (!gameInfo) {
         try {
-          const gameInfo = await this.client!.getGameBySteamAppId(parseInt(appId));
-          gameId = gameInfo.id;
-          this.steamGridSteamAppIdMap[appId] = gameId;
+          gameInfo = await this.client!.getGameBySteamAppId(parseInt(appId));
+          this.steamGridSteamAppIdMap[appId] = gameInfo;
         } catch (e: any) {
           logErrorToFile(`Error getting game from SGDB by steam id. Game: ${gameName}. AppId: ${appId}. Error: ${e.message}.`, useCoreFile);
           get(showErrorSnackbar)({ message: "Error getting game from SGDB." });
@@ -366,8 +365,13 @@ export class CacheController {
         }
       }
       
-      chosenResult = results.find((game) => game.id === gameId);
-      if (!chosenResult && results.length > 0) chosenResult = results[0];
+      chosenResult = results.find((game) => game.id === gameInfo.id);
+      
+      // ? The search by name doesn't always contain the right game, the Steam app id is exact.
+      if (!chosenResult) {
+        chosenResult = gameInfo;
+        searchCache[appId] = [ gameInfo, ...results ];
+      }
     } else {
       chosenResult = results.find((game) => game.name === gameName);
       if (!chosenResult && results.length > 0) chosenResult = results[0];
