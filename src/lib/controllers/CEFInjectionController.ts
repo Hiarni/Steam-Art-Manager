@@ -27,7 +27,7 @@ export class CEFInjectionController {
       LogController.log(`Steam Started: ${steamStarted}`);
     } else if (steamIsRunning && !cefEnabled) {
       await DialogController.message(
-        t("Steam Needs to be Restarted"),
+        "Steam Needs to be Restarted",
         "INFO",
         t("Steam needs to be restarted (SARM will do this for you once you click <b>Ok</b>). Make sure you don't have any games running."),
         t("Restart Steam")

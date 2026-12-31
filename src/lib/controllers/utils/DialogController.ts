@@ -1,3 +1,4 @@
+import { t } from "@i18n";
 import { dialogModalCancel, dialogModalCancelText, dialogModalConfirm, dialogModalConfirmText, dialogModalMessage, dialogModalTitle, dialogModalType, progressModalMessage, progressModalTitle, showDialogModal, showProgressModal } from "@stores/Modals";
 import type { DialogModalType } from "@types";
 import { LogController } from "./LogController";
@@ -48,7 +49,7 @@ export class DialogController {
 
   /**
    * Displays a message with a single button.
-   * @param title The title of the dialog modal.
+   * @param title The English title of the dialog modal. It is translated here, the log stays English.
    * @param type The type of the dialog modal.
    * @param message The message to display.
    * @param confirmText The text displayed in the button.
@@ -56,7 +57,7 @@ export class DialogController {
   static async message(title: string, type: DialogModalType, message: string, confirmText: string): Promise<boolean> {
     await DialogController.logByType(type, title);
     return new Promise((resolve) => DialogController.showWhenFree(() => {
-      dialogModalTitle.set(title);
+      dialogModalTitle.set(t(title));
       dialogModalType.set(type);
       dialogModalMessage.set(message);
       dialogModalConfirmText.set(confirmText);
@@ -68,7 +69,7 @@ export class DialogController {
 
   /**
    * Asks the user for input on a decision.
-   * @param title The title of the dialog modal.
+   * @param title The English title of the dialog modal. It is translated here, the log stays English.
    * @param type The type of the dialog modal.
    * @param message The message of the dialog modal.
    * @param confirmText The text displayed for the confirm action.
@@ -77,7 +78,7 @@ export class DialogController {
   static async ask(title: string, type: DialogModalType, message: string, confirmText: string, cancelText: string): Promise<boolean> {
     await DialogController.logByType(type, title);
     return new Promise((resolve) => DialogController.showWhenFree(() => {
-      dialogModalTitle.set(title);
+      dialogModalTitle.set(t(title));
       
       dialogModalType.set(type);
       dialogModalMessage.set(message);

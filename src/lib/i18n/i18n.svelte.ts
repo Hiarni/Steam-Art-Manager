@@ -34,7 +34,14 @@ export function getLocale(): string {
  * @param values The values to insert.
  */
 export function t(text: string, ...values: (string | number)[]): string {
-  const translated = locale === "de" ? (de[text] ?? text) : text;
+  return english(locale === "de" ? (de[text] ?? text) : text, ...values);
+}
 
-  return translated.replace(/\{(\d)\}/g, (match, index) => values[index]?.toString() ?? match);
+/**
+ * Inserts the values without translating the text. Used for the log.
+ * @param text The English text. "{0}", "{1}", ... are replaced by the values.
+ * @param values The values to insert.
+ */
+export function english(text: string, ...values: (string | number)[]): string {
+  return text.replace(/\{(\d)\}/g, (match, index) => values[index]?.toString() ?? match);
 }
