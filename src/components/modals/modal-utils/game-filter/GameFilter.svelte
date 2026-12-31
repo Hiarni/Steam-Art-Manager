@@ -59,6 +59,9 @@
 
   let gamesToFilter: GameStruct[] = $state([]);
   let selectedGames: Record<string, boolean> = $state({});
+  // ? What the user (un)checked has to survive a change of the filters.
+  let manualChoices: Record<string, boolean> = {};
+  let lastGameFilter = "";
   let includeHidden = $state(false);
   let installedOnly = $state(false);
 
@@ -88,12 +91,22 @@
         $appTypes.includes(game.type.toLowerCase())
       );
     });
+
+    if (gameFilter !== lastGameFilter) {
+      // ? Checked games would be added to the ones that are missing art. Unchecked ones have to stay unchecked.
+      manualChoices = Object.fromEntries(
+        Object.entries(manualChoices).filter(([_, isChecked]) => !isChecked),
+      );
+      lastGameFilter = gameFilter;
+    }
+
     const selectedGameEntries = gamesToFilter.map((game) => {
       const path = $appLibraryCache[game.appid]?.[$gridType];
 
       return [
         game.appid,
-        gameFilter === "All" ? true : !path || path === "REMOVE",
+        manualChoices[game.appid] ??
+          (gameFilter === "All" ? true : !path || path === "REMOVE"),
       ];
     });
 
@@ -110,6 +123,7 @@
    * @param isChecked Whether or not it is checked.
    */
   function onEntryChange(appid: number, isChecked: boolean): void {
+    manualChoices[appid] = isChecked;
     selectedGames[appid] = isChecked;
     selectedGameIds = Object.keys(selectedGames).filter(
       (appid) => !!selectedGames[appid],
