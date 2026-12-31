@@ -3,7 +3,7 @@ name: Feature request
 about: Suggest an idea for SARM
 title: ''
 labels: enhancement
-assignees: Tormak9970
+assignees: Hiarni
 
 ---
 

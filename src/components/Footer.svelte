@@ -49,7 +49,7 @@
     </IconButton>
     <IconButton
       label="View on GitHub"
-      onClick={() => open("https://github.com/Tormak9970/Steam-Art-Manager")}
+      onClick={() => open("https://github.com/Hiarni/Steam-Art-Manager")}
       tooltipPosition="auto"
     >
       <GitHub style="height: 0.75rem; width: 0.75rem;" />

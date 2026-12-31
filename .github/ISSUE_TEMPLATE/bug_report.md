@@ -1,9 +1,9 @@
 ---
 name: Bug report
-about: Report an bug you ran into
+about: Report a bug you ran into
 title: ''
 labels: bug
-assignees: Tormak9970
+assignees: Hiarni
 
 ---
 
@@ -24,14 +24,7 @@ A clear and concise description of what you expected to happen.
 If applicable, add screenshots to help explain your problem.
 
 **Logs:**
-Please upload/paste the contents of your log file (you should remove any sensitive information like keys).
-**PRE v2.2.0**:
-For Windows, check: `C:\Users\USER\AppData\Local\dev.tormak.steam-art-manager\logs\steam-art-manager.log`
-For Linux, check: `/home/USER/.config/dev.tormak.steam-art-manager/logs/steam-art-manager.log`
-**NEWER VERSIONS**:
-For Windows, check: `C:\Users\USER\AppData\Local\dev.tormak.steam-art-manager\logs\core.log`
-For Linux, check: `/home/USER/.config/dev.tormak.steam-art-manager/logs/core.log`
-
+Please attach `core.log`. The folder button at the bottom of the settings opens its folder. Look through it before uploading and remove anything you do not want to be public.
 
 **System information (please complete the following information):**
  - OS: [e.g. Windows 10, Ubuntu, etc]
