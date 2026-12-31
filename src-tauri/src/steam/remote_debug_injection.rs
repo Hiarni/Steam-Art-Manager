@@ -1,9 +1,14 @@
 use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 use tauri::AppHandle;
 use tauri_plugin_http::reqwest;
+use tokio::time::{sleep, timeout};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 use crate::{
@@ -32,8 +37,10 @@ pub fn check_cef_debugging(app_handle: &AppHandle, steam_path: &Path) -> bool {
 
 #[tauri::command]
 /// IPC wrapper for checking if CEF Debug is enabled.
-pub fn check_cef_debugging_frontend(app_handle: AppHandle, steam_path: &Path) -> bool {
-    return check_cef_debugging(&app_handle, steam_path);
+pub async fn check_cef_debugging_frontend(app_handle: AppHandle, steam_path: PathBuf) -> bool {
+    // ? The debugger can also be enabled by a start parameter, which doesn't create the file.
+    return check_cef_debugging(&app_handle, &steam_path)
+        || find_shared_js_context(&app_handle).await.is_some();
 }
 
 #[derive(Deserialize)]
@@ -43,9 +50,13 @@ struct CEFTarget {
     ws_url: Option<String>,
 }
 
-/// Gets the Websocket URL for the SharedJSContext window of the Steam CEF. Probably need to poll this to check back a couple of times
+/// Gets the Websocket URL for the SharedJSContext window of the Steam CEF.
 pub async fn find_shared_js_context(app_handle: &AppHandle) -> Option<String> {
-    let targets_request_res = reqwest::get("http://localhost:8080/json").await;
+    let targets_request_res = reqwest::Client::new()
+        .get("http://localhost:8080/json")
+        .timeout(Duration::from_secs(2))
+        .send()
+        .await;
     if targets_request_res.is_err() {
         let err = targets_request_res.err().unwrap();
         let message = format!(
@@ -71,30 +82,37 @@ pub async fn find_shared_js_context(app_handle: &AppHandle) -> Option<String> {
     }
     let targets_text = targets_text_res.unwrap();
 
-    let targets: Vec<CEFTarget> =
-        serde_json::from_str(&targets_text).expect("Failed to parse CEF Targets to JSON.");
+    return find_shared_js_url(&targets_text);
+}
 
-    let shared_js_ws_url = targets
+/// Finds the SharedJSContext in the targets. Any other program could be using the port as well.
+fn find_shared_js_url(targets_text: &str) -> Option<String> {
+    let targets: Vec<CEFTarget> = serde_json::from_str(targets_text).ok()?;
+
+    return targets
         .into_iter()
         .find(|t| t.title == "SharedJSContext")
         .and_then(|t| t.ws_url);
-
-    return shared_js_ws_url;
 }
 
 #[tauri::command]
-/// IPC wrapper for disabling CEF Debugging.
+/// IPC wrapper for finding the SharedJSContext. Steam needs a while until it is available.
 pub async fn find_shared_js_context_frontend(app_handle: AppHandle) -> Option<String> {
-    let ws_url_res = find_shared_js_context(&app_handle).await;
-    return ws_url_res;
+    let deadline = Instant::now() + Duration::from_secs(30);
+
+    loop {
+        let ws_url = find_shared_js_context(&app_handle).await;
+        if ws_url.is_some() || Instant::now() > deadline {
+            return ws_url;
+        }
+
+        sleep(Duration::from_secs(1)).await;
+    }
 }
 
 /// Injects the provided javascript into the Steam Client
-pub async fn inject_js(ws_url: &str, expr: &str) -> Option<String> {
-    let (mut ws, _) = connect_async(ws_url)
-        .await
-        .ok()
-        .expect("Unable to connect to the provided websocket.");
+async fn inject_js(ws_url: &str, expr: &str) -> Result<String, String> {
+    let (mut ws, _) = connect_async(ws_url).await.map_err(|e| e.to_string())?;
 
     let req = json!({
         "id": 1,
@@ -104,50 +122,57 @@ pub async fn inject_js(ws_url: &str, expr: &str) -> Option<String> {
 
     ws.send(Message::Text(req.to_string().into()))
         .await
-        .ok()
-        .expect("Failed to send websocket message.");
+        .map_err(|e| e.to_string())?;
 
-    while let Some(Ok(Message::Text(txt))) = ws.next().await {
-        let message_response: Value = serde_json::from_str(&txt)
-            .ok()
-            .expect("Failed to parse websocket response.");
+    while let Some(message) = ws.next().await {
+        let Message::Text(txt) = message.map_err(|e| e.to_string())? else {
+            continue;
+        };
+        let message_response: Value = serde_json::from_str(&txt).map_err(|e| e.to_string())?;
 
         if message_response["id"] == 1 {
             return message_response["result"]["result"]["value"]
                 .as_str()
-                .map(String::from);
+                .map(String::from)
+                .ok_or_else(|| "Steam didn't return any data".to_owned());
         }
     }
 
-    return None;
+    return Err("The connection to Steam was closed".to_owned());
+}
+
+/// Runs the javascript in the Steam Client, but doesn't wait forever.
+async fn run_in_client(ws_url: &str, expr: &str) -> Result<String, String> {
+    return timeout(Duration::from_secs(60), inject_js(ws_url, expr))
+        .await
+        .map_err(|_| "Steam didn't answer in time".to_owned())?;
 }
 
 #[tauri::command]
 /// IPC wrapper for getting the user's apps based on the steam.
-pub async fn get_client_apps_frontend(
-    _app_handle: AppHandle,
-    ws_url: String,
-) -> Result<String, ()> {
-    let client_apps_res = inject_js(&ws_url, GET_STEAM_APPS_JS).await;
-
-    if client_apps_res.is_some() {
-        return Ok(client_apps_res.unwrap());
-    }
-
-    return Ok(String::from("{}"));
+pub async fn get_client_apps_frontend(ws_url: String) -> Result<String, String> {
+    return run_in_client(&ws_url, GET_STEAM_APPS_JS).await;
 }
 
 #[tauri::command]
 /// IPC wrapper for getting the client's filter data.
-pub async fn get_client_filter_data_frontend(
-    _app_handle: AppHandle,
-    ws_url: String,
-) -> Result<String, ()> {
-    let client_filter_data_res = inject_js(&ws_url, GET_STEAM_FILTER_DATA_JS).await;
+pub async fn get_client_filter_data_frontend(ws_url: String) -> Result<String, String> {
+    return run_in_client(&ws_url, GET_STEAM_FILTER_DATA_JS).await;
+}
 
-    if client_filter_data_res.is_some() {
-        return Ok(client_filter_data_res.unwrap());
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_steam_targets_are_accepted() {
+        assert_eq!(find_shared_js_url("<html></html>"), None);
+        assert_eq!(find_shared_js_url("[{\"title\":\"Other\"}]"), None);
+        assert_eq!(
+            find_shared_js_url(
+                "[{\"title\":\"SharedJSContext\",\"webSocketDebuggerUrl\":\"ws://x\"}]"
+            ),
+            Some("ws://x".to_owned())
+        );
     }
-
-    return Ok(String::from("{}"));
 }

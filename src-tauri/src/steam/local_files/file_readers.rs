@@ -16,63 +16,38 @@ use serde_json::{Map, Value};
 
 use tauri::AppHandle;
 
-/// Reads a steam user's id.
-fn read_steam_user_id(user_block: &str) -> String {
-    let quote_index = user_block
-        .find("\"")
-        .expect("Should have been able to find a quote.");
-    let id_str = &user_block[..quote_index];
-    return id_str.to_owned();
-}
-
-/// Reads a steam user.
-fn read_steam_user(user_id: &str, user_block: &str) -> Map<String, Value> {
-    let id_32 = user_id.parse::<u64>().unwrap() - 76561197960265728;
-
-    let mut steam_user: Map<String, Value> = Map::new();
-    steam_user.insert("id64".to_owned(), Value::String(user_id.to_owned()));
-    steam_user.insert("id32".to_owned(), Value::String(id_32.to_string()));
-
-    let prop_start_matches: Vec<(usize, &str)> = user_block.match_indices("\n\t").collect();
-    let len = prop_start_matches.len();
-
-    for (vec_index, (index, _)) in prop_start_matches.clone().into_iter().enumerate() {
-        if vec_index < len - 1 {
-            let next_prop_start = prop_start_matches[vec_index + 1].0;
-            let prop_line = &user_block[(index + 4)..(next_prop_start - 1)];
-
-            let segments: Vec<&str> = prop_line.split("\"\t\t\"").collect();
-            let key = segments[0].to_owned();
-            let value = segments[1].to_owned();
-
-            steam_user.insert(key, Value::String(value));
-        }
-    }
-
-    return steam_user;
-}
-
-/// Reads the steam users.
-fn read_steam_users(steam_path: String) -> Map<String, Value> {
+/// Reads the steam users from the contents of loginusers.vdf.
+fn read_steam_users(contents: &str) -> Map<String, Value> {
     let mut steam_users: Map<String, Value> = Map::new();
 
-    let steam_root: PathBuf = PathBuf::from(steam_path);
+    let vdf = match parse(contents).map(Vdf::from) {
+        Ok(vdf) => vdf,
+        Err(_) => return steam_users,
+    };
+    let Some(users) = vdf.value.get_obj() else {
+        return steam_users;
+    };
 
-    let loginusers_vdf: PathBuf = steam_root.join("config/loginusers.vdf");
-    let contents: String = fs::read_to_string(loginusers_vdf).unwrap();
+    for (id_64, blocks) in users.iter() {
+        let id_32 = id_64
+            .parse::<u64>()
+            .ok()
+            .and_then(|id| id.checked_sub(76561197960265728));
+        let user_block = blocks.first().and_then(|block| block.get_obj());
 
-    let id_start_matches: Vec<(usize, &str)> = contents.match_indices("\n\t\"").collect();
-    let block_end_matches: Vec<(usize, &str)> = contents.match_indices("}").collect();
+        if let (Some(id_32), Some(user_block)) = (id_32, user_block) {
+            let mut steam_user: Map<String, Value> = Map::new();
 
-    for (vec_index, (index, _)) in id_start_matches.iter().enumerate() {
-        let close_brace_index: usize = block_end_matches[vec_index].0;
-        let user_block: String = contents[(*index + 3)..close_brace_index].to_owned();
+            for (key, values) in user_block.iter() {
+                if let Some(value) = values.first().and_then(|value| value.get_str()) {
+                    steam_user.insert(key.to_string(), Value::String(value.to_owned()));
+                }
+            }
 
-        let id: String = read_steam_user_id(&user_block);
-
-        let user_map: Map<String, Value> = read_steam_user(&id, &user_block[(id.len() + 4)..]);
-
-        steam_users.insert(id.to_string(), Value::Object(user_map));
+            steam_user.insert("id64".to_owned(), Value::String(id_64.to_string()));
+            steam_user.insert("id32".to_owned(), Value::String(id_32.to_string()));
+            steam_users.insert(id_64.to_string(), Value::Object(steam_user));
+        }
     }
 
     return steam_users;
@@ -87,7 +62,9 @@ pub fn get_steam_users(app_handle: AppHandle, steam_path: String) -> String {
         0,
     );
 
-    let steam_users = read_steam_users(steam_path);
+    let loginusers_path = PathBuf::from(steam_path).join("config/loginusers.vdf");
+    let contents = fs::read(loginusers_path).unwrap_or_default();
+    let steam_users = read_steam_users(&String::from_utf8_lossy(&contents));
 
     logger::log_core(
         &app_handle,
@@ -212,7 +189,10 @@ pub async fn read_localconfig_vdf(
             parse_text(&localconfig_contents).expect("localconfig VDF should have been parsable.");
 
         // Path-based access
-        let apps_dict = get_apps_dict_from_vdf(vdf).expect("localconfig VDF should have had apps");
+        let Some(apps_dict) = get_apps_dict_from_vdf(vdf) else {
+            logger::log_core(&app_handle, "localconfig.vdf does not contain any apps.", 0);
+            return "{}".to_owned();
+        };
 
         for (key, value) in apps_dict.iter() {
             let mut map_value = Map::new();
@@ -287,6 +267,35 @@ pub async fn get_installed_appids(app_handle: AppHandle, steam_path: String) -> 
             .expect("Should have been able to serialize libraryfolders vdf to string.");
     } else {
         logger::log_core(&app_handle, "libraryfolders.vdf does not exist.", 0);
-        return "{}".to_owned();
+        return "[]".to_owned();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steam_users_with_special_names_are_read() {
+        let contents = "\"users\"\n{\n\t\"76561197960265729\"\n\t{\n\t\t\"AccountName\"\t\t\"first\"\n\t\t\"PersonaName\"\t\t\"{ :} } \\\"x\\\"\"\n\t\t\"MostRecent\"\t\t\"0\"\n\t}\n\t\"76561197960265730\"\n\t{\n\t\t\"PersonaName\"\t\t\"second\"\n\t\t\"MostRecent\"\t\t\"1\"\n\t}\n}\n";
+
+        let users = read_steam_users(contents);
+
+        assert_eq!(users.len(), 2);
+        assert_eq!(users["76561197960265729"]["PersonaName"], "{ :} } \"x\"");
+        assert_eq!(users["76561197960265729"]["id32"], "1");
+        assert_eq!(users["76561197960265730"]["MostRecent"], "1");
+    }
+
+    #[test]
+    fn a_missing_or_broken_user_file_means_no_users() {
+        assert!(read_steam_users("").is_empty());
+        assert!(read_steam_users("\"users\" {").is_empty());
+    }
+
+    #[test]
+    fn an_account_without_apps_has_no_apps_dict() {
+        let vdf = parse_text("\"UserLocalConfigStore\"\n{\n\t\"Software\"\n\t{\n\t}\n}\n").unwrap();
+        assert!(get_apps_dict_from_vdf(vdf).is_none());
     }
 }
