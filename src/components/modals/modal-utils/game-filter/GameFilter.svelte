@@ -17,6 +17,10 @@
 
   type Props = {
     selectedGameIds: string[];
+    /**
+     * What the user (un)checked, it has to survive a change of the filters.
+     */
+    manualChoices?: Record<string, boolean>;
     showFilters?: boolean;
     showPlatforms?: boolean;
     steamGames: GameStruct[];
@@ -28,6 +32,7 @@
 
   let {
     selectedGameIds = $bindable(),
+    manualChoices = $bindable({}),
     showFilters = true,
     showPlatforms = true,
     steamGames,
@@ -59,8 +64,6 @@
 
   let gamesToFilter: GameStruct[] = $state([]);
   let selectedGames: Record<string, boolean> = $state({});
-  // ? What the user (un)checked has to survive a change of the filters.
-  let manualChoices: Record<string, boolean> = {};
   let lastGameFilter = "";
   let includeHidden = $state(false);
   let installedOnly = $state(false);

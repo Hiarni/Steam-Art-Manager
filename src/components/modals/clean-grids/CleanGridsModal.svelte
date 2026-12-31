@@ -21,6 +21,8 @@
   ];
 
   let selectedGameIds: string[] = $state([]);
+  // ? Kept here, the filter is removed while another preset is selected.
+  let manualChoices: Record<string, boolean> = $state({});
 
   /**
    * The function to run when the modal closes.
@@ -81,6 +83,7 @@
             steamGames={allSteamGames}
             nonSteamGames={$nonSteamGames}
             bind:selectedGameIds
+            bind:manualChoices
             showFilters={false}
           />
         {/if}
