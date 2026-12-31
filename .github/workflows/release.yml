@@ -14,7 +14,8 @@ jobs:
       contents: write
     runs-on: ubuntu-24.04
     outputs:
-      release_id: ${{ steps.create-release.outputs.result }}
+      release_id: ${{ fromJSON(steps.create-release.outputs.result).id }}
+      tag_name: ${{ fromJSON(steps.create-release.outputs.result).tag }}
 
     steps:
       - name: Checkout Repository
@@ -36,7 +37,7 @@ jobs:
               body: require("fs").readFileSync(".github/release-notes.md", "utf8").replaceAll("{version}", version),
               draft: true
             });
-            return data.id
+            return { id: data.id, tag: `v${version}` };
 
   build-tauri:
     needs: create-release
@@ -101,6 +102,7 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+          TAG_NAME: ${{ needs.create-release.outputs.tag_name }}
         with:
           script: |
             const release = { owner: context.repo.owner, repo: context.repo.repo, release_id: Number(process.env.RELEASE_ID) };
@@ -112,4 +114,5 @@ jobs:
               return `| ${asset.name} | \`${asset.digest.slice(7)}\` |`;
             });
             const table = ["| SHA-256 | |", "|:--|:--|", ...rows].join("\n");
-            await github.rest.repos.updateRelease({ ...release, body: `${data.body.trimEnd()}\n\n${table}\n` });
+            // Ohne Tag-Namen verliert der Entwurf ihn, dann findet ihn das Signieren nicht.
+            await github.rest.repos.updateRelease({ ...release, tag_name: process.env.TAG_NAME, target_commitish: context.sha, draft: true, body: `${data.body.trimEnd()}\n\n${table}\n` });
