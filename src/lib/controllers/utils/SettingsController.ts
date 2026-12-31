@@ -18,7 +18,7 @@ import { language, t } from "@i18n";
  */
 import { CEFInjectionController } from "@controllers";
 import { DEFAULT_SETTINGS } from "@models";
-import { activeUserId, appTypes, autoGenLogoPos, cacheSelectedGrids, canSave, customGameNames, dbFilters, debugMode, filterGridsBy, gamesSize, gridImageSize, gridsSize, gridType, hiddenGameIds, loadingSettings, manualSteamGames, needsSGDBAPIKey, needsSteamKey, onlyShowInstalled, onlyShowMissing, optionsSize, previewGridsOnClick, renderGamesInList, selectedCleanGridsPreset, selectedManualGamesAddMethod, showCachedGrids, showHidden, showInfoSnackbar, sortGridsBy, steamGridDBKey, steamInstallPath, steamKey, steamUsers, theme, useCEFInjection, userSelectedGrids } from "@stores/AppState";
+import { activeUserId, appTypes, autoGenLogoPos, cacheSelectedGrids, canSave, customGameNames, dbFilters, debugMode, filterGridsBy, gamesSize, gridImageSize, gridsSize, gridType, hiddenGameIds, loadingSettings, needsSGDBAPIKey, needsSteamKey, onlyShowInstalled, onlyShowMissing, optionsSize, previewGridsOnClick, renderGamesInList, savedManualGames, selectedCleanGridsPreset, selectedManualGamesAddMethod, showCachedGrids, showErrorSnackbar, showHidden, showInfoSnackbar, sortGridsBy, steamGridDBKey, steamInstallPath, steamKey, steamUsers, theme, useCEFInjection, userSelectedGrids } from "@stores/AppState";
 import { path } from "@tauri-apps/api";
 import * as fs from "@tauri-apps/plugin-fs";
 import { exit } from "@tauri-apps/plugin-process";
@@ -38,6 +38,7 @@ export class SettingsController {
   private static subscriptions: Unsubscriber[] = [];
   private static oldValues: Record<string, any> = {};
   private static pendingWrite: Promise<void> = Promise.resolve();
+  private static hasWriteFailed = false;
 
   /**
    * Settings whose keys are created by the user. They must never be compared to the defaults.
@@ -77,14 +78,37 @@ export class SettingsController {
   private static writeSettings(settings: Settings): Promise<void> {
     const write = async () => {
       const tempPath = `${SettingsController.settingsPath}.tmp`;
-      await fs.writeTextFile(tempPath, JSON.stringify(settings));
-      await fs.rename(tempPath, SettingsController.settingsPath);
+      const contents = JSON.stringify(settings);
+
+      // ? Other programs might lock the file for a moment.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await fs.writeTextFile(tempPath, contents);
+          await fs.rename(tempPath, SettingsController.settingsPath);
+          SettingsController.hasWriteFailed = false;
+          return;
+        } catch (e: any) {
+          if (attempt === 5) throw e;
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+      }
     };
 
     SettingsController.pendingWrite = SettingsController.pendingWrite.then(write).catch((e: any) => {
+      SettingsController.hasWriteFailed = true;
+      get(showErrorSnackbar)({ message: t("Failed to save your settings!") });
       LogController.error(`Failed to write the settings. Error: ${e?.message ?? e}`);
     });
     return SettingsController.pendingWrite;
+  }
+
+  /**
+   * Waits until all changed settings are written.
+   * @returns Whether they were saved.
+   */
+  static async finishWriting(): Promise<boolean> {
+    await SettingsController.pendingWrite;
+    return !SettingsController.hasWriteFailed;
   }
 
   /**
@@ -103,7 +127,7 @@ export class SettingsController {
       }
     }
 
-    await DialogController.message(t("Can't Read Your Settings"), "ERROR", t("Another program might be using {0}. Please close it and start Steam Art Manager again.", filePath), t("Ok"));
+    await DialogController.message("Can't Read Your Settings", "ERROR", t("Another program might be using {0}. Please close it and start Steam Art Manager again.", filePath), t("Ok"));
     await exit(0);
     return "";
   }
@@ -327,7 +351,7 @@ export class SettingsController {
 
     if (Object.keys(users).length === 0) {
       await DialogController.message(
-        t("No Steam Users Found"),
+        "No Steam Users Found",
         "ERROR",
         t("No Steam users were found while reading the loginusers file. Typically this is because you have not logged in to Steam yet. Please log in at least once, then restart SARM."),
         t("Ok"),
@@ -428,7 +452,7 @@ export class SettingsController {
       }))
       SettingsController.oldValues["manualSteamGames"] = structuredClone(manualSteamGamesSetting);
       if (manualSteamGamesSetting.length > 0) {
-        manualSteamGames.set(manualSteamGamesSetting);
+        savedManualGames.set(manualSteamGamesSetting);
         LogController.log(`Loaded ${manualSteamGamesSetting.length} manually added games.`);
       }
   
@@ -530,12 +554,12 @@ export class SettingsController {
     SettingsController.subscriptions = [
       steamInstallPath.subscribe(async (newPath) => {
         if (newPath !== SettingsController.oldValues["steamInstallPath"]) {
-          const oldValueDefined = !!SettingsController.oldValues["steamInstallPath"]
+          const oldPath = SettingsController.oldValues["steamInstallPath"];
           SettingsController.set("steamInstallPath", newPath);
   
-          if (oldValueDefined && SettingsController.oldValues["steamInstallPath"] !== "") {
+          if (oldPath) {
             const shouldReloadGames = await DialogController.ask(
-              t("Steam Install Path Changed"),
+              "Steam Install Path Changed",
               "WARNING",
               t("A change to your Steam install path was detected, would you like to reload your games?") + (get(canSave) ? ` ${t("Your unsaved changes will be lost.")}` : ""),
               t("Yes"),
@@ -544,6 +568,11 @@ export class SettingsController {
   
             if (shouldReloadGames) {
               await restartApp();
+            } else {
+              // ? The loaded games belong to the old path, the new one is used after the next start.
+              SettingsController.oldValues["steamInstallPath"] = oldPath;
+              steamInstallPath.set(oldPath);
+              return;
             }
           }
           
@@ -552,7 +581,7 @@ export class SettingsController {
       }),
       // * See src/components/modals/settings/SettingsModal.svelte for `sgdbApiKey` and `steamApiKeyMap` handling.
       hiddenGameIds.subscribe(SettingsController.setOnChange("hiddenGameIds")),
-      manualSteamGames.subscribe(SettingsController.setOnChange("manualSteamGames")),
+      savedManualGames.subscribe(SettingsController.setOnChange("manualSteamGames")),
       customGameNames.subscribe(SettingsController.setOnChange("customGameNames")),
   
       theme.subscribe(SettingsController.setOnChange("theme")),

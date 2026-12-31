@@ -59,7 +59,7 @@
 
     if (steamApiKeyChanged) {
       DialogController.ask(
-        t("Steam API Key Changed"),
+        "Steam API Key Changed",
         "WARNING",
         t("Your Steam API key has been changed, would you like to reload your games?") +
           ($hasUnsavedGrids
@@ -132,6 +132,12 @@
     steamApiKeyMapSetting[selectedUserId] = steamAPIKey;
     await SettingsController.set("steamApiKeyMap", steamApiKeyMapSetting);
 
+    if (autoGenLogoPosSetting !== $autoGenLogoPos)
+      $autoGenLogoPos = autoGenLogoPosSetting;
+
+    if (languageSetting !== $language) $language = languageSetting;
+
+    // ? The following ones might restart the app.
     if (steamInstallLocation !== "") $steamInstallPath = steamInstallLocation;
 
     if (JSON.stringify(appTypesSetting) !== JSON.stringify($appTypes))
@@ -173,13 +179,8 @@
     if (selectedUserId !== $activeUserId.toString())
       await AppController.changeSteamUser(selectedUserId);
 
-    if (autoGenLogoPosSetting !== $autoGenLogoPos)
-      $autoGenLogoPos = autoGenLogoPosSetting;
-
-    if (languageSetting !== $language) $language = languageSetting;
-
     LogController.log("Saved settings.");
-    $showInfoSnackbar({ message: t("Settings saved!") });
+    if (await SettingsController.finishWriting()) $showInfoSnackbar({ message: t("Settings saved!") });
     hasChanges = false;
 
     onClose();

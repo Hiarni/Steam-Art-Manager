@@ -22,11 +22,12 @@ pub const GET_STEAM_APPS_JS: &str = r#"
     }
   });
 
-  const apps = appStore.allApps.filter(a => a.app_type !== 8192);
+  // Soundtracks aren't shown, but their artwork must not be treated as unknown.
+  const apps = appStore.allApps;
 
   // Worker pool: always CONCURRENCY requests in flight, so one dead app only blocks one slot
   const assets = new Map();
-  const queue = apps.map(a => a.appid);
+  const queue = apps.filter(a => a.app_type !== 8192).map(a => a.appid);
   const worker = async () => {
     while (queue.length) {
       const appid = queue.pop();

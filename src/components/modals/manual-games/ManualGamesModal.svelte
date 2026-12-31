@@ -6,7 +6,7 @@
   import { Table } from "@layout";
   import {
     appLibraryCache,
-    manualSteamGames,
+    savedManualGames,
     originalAppLibraryCache,
     selectedManualGamesAddMethod,
     showErrorSnackbar,
@@ -30,7 +30,7 @@
   let open = $state(true);
   let canSave = $state(false);
 
-  const originalManualGames = $manualSteamGames;
+  const originalManualGames = $savedManualGames;
   let tempManualGames: GameStruct[] = $state(
     structuredClone(originalManualGames),
   );
@@ -85,7 +85,7 @@
    * Adds all of the provided games.
    */
   async function saveChanges() {
-    $manualSteamGames = $state.snapshot(tempManualGames);
+    $savedManualGames = $state.snapshot(tempManualGames);
 
     const originalAppLibCache = $originalAppLibraryCache;
     const appLibCache = $appLibraryCache;

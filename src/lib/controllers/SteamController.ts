@@ -5,13 +5,13 @@ import { fetch } from "@tauri-apps/plugin-http";
 import { exit } from "@tauri-apps/plugin-process";
 import { get } from "svelte/store";
 
-import { activeUserId, appLibraryCache, isOnline, manualSteamGames, needsSteamKey, nonSteamGames, originalAppLibraryCache, originalLogoPositions, originalSteamShortcuts, requestTimeoutLength, showErrorSnackbar, steamClientFilterData, steamGames, steamKey, steamLogoPositions, steamShortcuts, steamUsers, unfilteredLibraryCache, useCEFInjection } from "@stores/AppState";
+import { activeUserId, appLibraryCache, isOnline, needsSteamKey, nonSteamGames, originalAppLibraryCache, originalLogoPositions, originalSteamShortcuts, requestTimeoutLength, showErrorSnackbar, steamClientFilterData, steamGames, steamKey, steamLogoPositions, steamShortcuts, steamUsers, unfilteredLibraryCache, useCEFInjection } from "@stores/AppState";
 
 import { LogController } from "./utils/LogController";
 import { RustInterop } from "./utils/RustInterop";
 
 import { CEFInjectionController } from "@controllers";
-import { type AppInfoVdf, type GameStruct, type LibraryCacheEntry, type LocalConfigEntry, type SteamLogoConfig } from "@types";
+import { type AppInfoVdf, type GameStruct, type LibraryCacheEntry, type LocalConfigEntry, type SteamLogoConfig, type SteamShortcut } from "@types";
 import { XMLParser } from "fast-xml-parser";
 import { DialogController } from "./utils/DialogController";
 
@@ -34,6 +34,11 @@ export class SteamController {
   static knowsAllApps = false;
 
   /**
+   * Whether the known apps were loaded from the Steam API. It doesn't list everything, e.g. games of the family are missing.
+   */
+  static usedSteamAPI = false;
+
+  /**
    * Gets the name of a shortcut. Other programs write the key in different ways.
    */
   static getShortcutName(shortcut: any): string {
@@ -46,6 +51,7 @@ export class SteamController {
    * ? Logging complete.
    */
   private static async cacheLogoConfigs(logoConfigPaths: string[]): Promise<void> {
+    const userId = get(activeUserId);
     const configs: Record<string, SteamLogoConfig> = {};
 
     for (const configPath of logoConfigPaths) {
@@ -62,6 +68,9 @@ export class SteamController {
       }
     }
 
+    // ? The user was switched while loading.
+    if (get(activeUserId) !== userId) return;
+
     originalLogoPositions.set(structuredClone(configs));
     steamLogoPositions.set(structuredClone(configs));
 
@@ -75,7 +84,11 @@ export class SteamController {
    */
   static async getCacheData(steamApps: GameStruct[], shortcuts: GameStruct[]): Promise<{ [appid: string]: LibraryCacheEntry }> {
     const shortcutIds = Object.values(shortcuts).map((shortcut) => shortcut.appid.toString());
-    const [ unfilteredCache, filteredCache, logoConfigPaths ] = await RustInterop.getCacheData(get(activeUserId).toString(), shortcutIds, steamApps);
+    const userId = get(activeUserId);
+    const [ unfilteredCache, filteredCache, logoConfigPaths ] = await RustInterop.getCacheData(userId.toString(), shortcutIds, steamApps);
+
+    // ? The user was switched while loading, the stores belong to someone else now.
+    if (get(activeUserId) !== userId) return {};
 
     unfilteredLibraryCache.set(unfilteredCache);
     originalAppLibraryCache.set(structuredClone(filteredCache));
@@ -170,7 +183,7 @@ export class SteamController {
     const bUserId = BigInt(userId) + 76561197960265728n;
 
     let ids: string[] = [];
-    let isComplete = false;
+    let usedSteamAPI = false;
     
     // * Try loading games from the Steam API
     if (online && !needsSteamAPIKey) {
@@ -181,7 +194,7 @@ export class SteamController {
       }
       
       if (ids.length > 0) {
-        isComplete = true;
+        usedSteamAPI = true;
         LogController.log(`Loaded ${ids.length} games from Steam API.`);
       }
     }
@@ -203,10 +216,12 @@ export class SteamController {
       }
     }
     
+    const installedAppIds = await RustInterop.getInstalledAppIds();
+
     // ? The user could have been switched while loading, cleaning must not use the ids of someone else.
     if (get(activeUserId) === userId) {
-      this.knownSteamAppIds = [ ...new Set([ ...ids, ...Object.keys(localConfigData) ]) ];
-      this.knowsAllApps = isComplete;
+      this.knownSteamAppIds = [ ...new Set([ ...ids, ...installedAppIds, ...Object.keys(localConfigData) ]) ];
+      this.usedSteamAPI = usedSteamAPI;
     }
     
     const games = await SteamController.getGamesFromAppinfo(ids, localConfigData);
@@ -240,12 +255,14 @@ export class SteamController {
       }
 
       const localConfigIds = Object.keys(await this.filterByLocalConfig());
+      const installedAppIds = await RustInterop.getInstalledAppIds();
 
       if (get(activeUserId) === userId) {
-        this.knownSteamAppIds = [ ...new Set([ ...apps.map((app) => app.appid.toString()), ...localConfigIds ]) ];
+        this.knownSteamAppIds = [ ...new Set([ ...apps.map((app) => app.appid.toString()), ...installedAppIds, ...localConfigIds ]) ];
         this.knowsAllApps = apps.length > 0;
       }
-      return apps;
+      // ? Soundtracks can have artwork, but they aren't shown.
+      return apps.filter((app) => app.type !== "Soundtrack");
     } catch (e: any) {
       LogController.warn(`Failed to load games using Steam Client Injection. Error: ${e?.message ?? e}`);
       return [];
@@ -281,6 +298,29 @@ export class SteamController {
   }
 
   /**
+   * Shows the provided shortcuts. Discards unsaved changes of their icons.
+   * @param shortcuts The content of the shortcuts.vdf.
+   * @returns The list of non steam games.
+   */
+  static setShortcuts(shortcuts: SteamShortcut[]): GameStruct[] {
+    originalSteamShortcuts.set(structuredClone(shortcuts));
+    steamShortcuts.set(shortcuts);
+
+    const games = shortcuts.map((shortcut: any) => {
+      return {
+        appid: shortcut.appid,
+        name: SteamController.getShortcutName(shortcut),
+        type: "Game",
+        installed: true,
+        lastPlayed: shortcut.LastPlayTime ?? undefined,
+      };
+    });
+    nonSteamGames.set(games);
+
+    return games;
+  }
+
+  /**
    * Gets the user's apps.
    * ? Logging complete.
    */
@@ -288,10 +328,11 @@ export class SteamController {
     const userId = get(activeUserId);
     this.knownSteamAppIds = [];
     this.knowsAllApps = false;
+    this.usedSteamAPI = false;
 
     const libraryCacheDir = await RustInterop.getLibraryCacheDirectory();
     if (libraryCacheDir.startsWith("DNE")) {
-      await DialogController.message(t("LibraryCache Did Not Exist!"), "ERROR", t("SARM was unable to read your librarycache folder. The path {0} did not exist. Please open Steam and go to the library tab so it caches a few game grids.", libraryCacheDir.substring(3)), t("Ok"));
+      await DialogController.message("LibraryCache Did Not Exist!", "ERROR", t("SARM was unable to read your librarycache folder. The path {0} did not exist. Please open Steam and go to the library tab so it caches a few game grids.", libraryCacheDir.substring(3)), t("Ok"));
       await exit(0);
     }
 
@@ -304,22 +345,10 @@ export class SteamController {
     if (get(activeUserId) !== userId) return;
 
     this.loadedApps = steamApps;
-    originalSteamShortcuts.set(structuredClone(Object.values(shortcuts)));
-    steamShortcuts.set(Object.values(shortcuts));
-    
-    const structuredShortcuts = Object.values(shortcuts).map((shortcut: any) => {
-      return {
-        appid: shortcut.appid,
-        name: SteamController.getShortcutName(shortcut),
-        type: "Game",
-        installed: true,
-        lastPlayed: shortcut.LastPlayTime ?? undefined,
-      };
-    });
-    nonSteamGames.set(structuredShortcuts);
+    const structuredShortcuts = SteamController.setShortcuts(Object.values(shortcuts));
 
-    
     const filteredCache = await SteamController.getCacheData(steamApps, structuredShortcuts);
+    if (get(activeUserId) !== userId) return;
     const filteredKeys = Object.keys(filteredCache);
       
 
@@ -327,21 +356,6 @@ export class SteamController {
     const games = steamApps.filter((entry: GameStruct) => filteredKeys.includes(entry.appid.toString()));
     steamGames.set(games);
 
-    const originalManualGames = get(manualSteamGames);
-    const manualGames = originalManualGames.filter((manualGame) => {
-      const matchingSteamGame = games.find((sGame) => sGame.appid === manualGame.appid);
-      if (matchingSteamGame) {
-        LogController.warn(`Found manually added game with the same appid (${manualGame.appid}) as ${matchingSteamGame.name}. Removing it`);
-      }
-
-      return !matchingSteamGame;
-    });
-
-    if (manualGames.length !== originalManualGames.length) {
-      manualSteamGames.set(structuredClone(manualGames));
-      get(showErrorSnackbar)({ message: t("Removed {0} duplicate manual games!", Math.abs(manualGames.length - originalManualGames.length)) });
-    }
-    
     if (games.length === 0 && structuredShortcuts.length === 0) {
       get(showErrorSnackbar)({ message: t("Failed to load games") });
     }

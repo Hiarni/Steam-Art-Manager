@@ -93,7 +93,17 @@ export const steamShortcuts = writable<SteamShortcut[]>([]);
 export const steamGames = writable<GameStruct[]>([]);
 export const nonSteamGames = writable<GameStruct[]>([]);
 export const hiddenGameIds = writable<number[]>([]);
-export const manualSteamGames = writable<GameStruct[]>([]);
+/**
+ * All games that were added by hand. They are the same for all users.
+ */
+export const savedManualGames = writable<GameStruct[]>([]);
+/**
+ * The games that were added by hand, without those that the current user owns.
+ */
+export const manualSteamGames = derived([ savedManualGames, steamGames ], ([ $savedManualGames, $steamGames ]) => {
+  const steamAppIds = new Set($steamGames.map((game) => game.appid));
+  return $savedManualGames.filter((game) => !steamAppIds.has(game.appid));
+});
 export const customGameNames = writable<Record<string, string>>({});
 
 export const cacheSelectedGrids = writable(false);
