@@ -31,7 +31,9 @@ Die Dateien liegen beim [neuesten Release](../../releases/latest):
 | Linux (Debian, Ubuntu) | `Steam.Art.Manager_…_amd64.deb` |
 | Linux (andere) | `Steam.Art.Manager_…_amd64.AppImage` ausführbar machen und starten |
 
-Beim Start fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und zeigt, was sich geändert hat. Nach deiner Zustimmung lädt und installiert es sie; unsignierte oder veränderte Dateien werden abgelehnt. Beim `.deb`-Paket öffnet es nur die Download-Seite. *Skip* schließt die Meldung bis zum nächsten Start.
+Beim Start fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und zeigt, was sich geändert hat. Nach deiner Zustimmung lädt und installiert es sie; unsignierte oder veränderte Dateien werden abgelehnt. Beim `.deb`-Paket öffnet es nur die Download-Seite. *Skip* schließt die Meldung bis zum nächsten Start. Version 3.32.0 hat diese Suche noch nicht, von dort einmal von Hand aktualisieren.
+
+![Fenster mit einer neuen Version und ihren Änderungen](docs/update.png)
 
 ## Was das Programm kann
 
@@ -52,7 +54,7 @@ Beim Start fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und
 1. Programm starten und in den Einstellungen den SteamGridDB-Schlüssel eintragen (siehe [Einstellungen](#einstellungen)).
 2. Unter *Games* ein Spiel wählen, oben zwischen *Steam* und *Non Steam* wechseln.
 3. Unter *Grids* mit *Type* die Bildart wählen und ein Bild anklicken. Die Auswahl gilt erst nach dem Speichern, du kannst also viele Spiele auf einmal bearbeiten.
-4. Unten auf *Save* klicken. *Cancel* verwirft alle Änderungen.
+4. Unten auf *Save* klicken. *Cancel* verwirft alle Änderungen. Bevor das Programm Nicht-Steam-Verknüpfungen ändert, sichert es deren Datei als `shortcuts.vdf.bak`.
 
 Ohne Internet startet das Programm auf Wunsch offline. *Go Online* unten verbindet wieder mit SteamGridDB.
 
@@ -99,7 +101,7 @@ Jedes Spiel hat eigene Knöpfe: *Grids* zeigt alle fünf Bilder, die es gerade h
 Die Knöpfe zeigen nur Symbole, der Name erscheint beim Darüberfahren. In dieser Reihenfolge:
 
 - **Export / Import:** alle Bilder in eine ZIP-Datei sichern oder aus ihr wiederherstellen.
-- **Batch Apply:** für alle ausgewählten Spiele das erste passende Bild von SteamGridDB setzen, für die gewählte Bildart oder mit *All Grid Types* für alle fünf.
+- **Batch Apply:** für alle ausgewählten Spiele das erste passende Bild von SteamGridDB setzen, für die gewählte Bildart oder mit *All Grid Types* für alle fünf. Braucht Internet und den SteamGridDB-Schlüssel.
 - **Manage Manual Games:** Steam-Spiele hinzufügen, die das Programm nicht von selbst findet, per Suche oder von Hand. Sie werden bei jedem Start mitgeladen.
 - **Clean Grids:** Bilder entfernen, die zu keinem Spiel mehr gehören, etwa von Demos oder gelöschten Verknüpfungen. Mit *Custom* wählst du die Spiele selbst.
 - **Update Game Tiles:** die Icons vorhandener Steam-Einträge im Startmenü an deine geänderten Icons anpassen.
@@ -148,7 +150,7 @@ unter `src-tauri/target/release/bundle/` (`msi` unter Windows, `deb` und `AppIma
 
 ## Grundlage
 
-Dieses Repo baut auf [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 von Travis Lane (Tormak) auf. Es ist eine eigene Weiterentwicklung und nicht das offizielle Projekt. Seit Dezember 2026 wird es hier verändert; Updates kommen nur aus diesem Repo, nicht vom Original. Der Changelog bis 3.31.0 stammt aus dem Original.
+Dieses Repo baut auf [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 von Travis Lane (Tormak) auf. Es ist eine eigene Weiterentwicklung und nicht das offizielle Projekt. Seit Dezember 2026 wird es hier verändert; Updates kommen nur aus diesem Repo, nicht vom Original. Dessen Changelog bis 3.31.0 steht in [CHANGELOG-ORIGINAL.md](CHANGELOG-ORIGINAL.md).
 
 Steam ist eine Marke der Valve Corporation. Dieses Projekt steht in keiner Verbindung zu Valve, Steam oder SteamGridDB.
 

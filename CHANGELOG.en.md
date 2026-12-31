@@ -1,0 +1,57 @@
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> [Deutsch](CHANGELOG.md) · <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> **English**
+
+# Changelog
+
+## 3.33.0
+
+- **Update function:** On startup the app looks for a new version, shows what has changed and installs it after you agree. Only signed files are accepted.
+- **Safe saving:** Saving, cleaning, importing and exporting no longer lose artwork or non-Steam games. If you use 3.32.0 you should therefore update, once by hand.
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Steam-Art-Manager@main/docs/badges/fix-en-32.svg" alt="32 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Saving-EF4444?style=flat-square" alt="Saving"></picture> | Saving, cleaning, importing and exporting no longer lose artwork or non-Steam games; `shortcuts.vdf` is backed up first |
+| <picture><img src="https://img.shields.io/badge/Saving-EF4444?style=flat-square" alt="Saving"></picture> | The original icon of a Steam game is backed up and can be restored |
+| <picture><img src="https://img.shields.io/badge/Saving-EF4444?style=flat-square" alt="Saving"></picture> | If a single image fails, the others stay saved; changes made while saving aren't lost |
+| <picture><img src="https://img.shields.io/badge/Artwork-8B5CF6?style=flat-square" alt="Artwork"></picture> | The “Current Grids” window no longer triggers an endless loop and shows changes right away |
+| <picture><img src="https://img.shields.io/badge/Artwork-8B5CF6?style=flat-square" alt="Artwork"></picture> | Error pages and aborted downloads are no longer saved as images |
+| <picture><img src="https://img.shields.io/badge/Artwork-8B5CF6?style=flat-square" alt="Artwork"></picture> | Changed icons can be reset even after a restart |
+| <picture><img src="https://img.shields.io/badge/Artwork-8B5CF6?style=flat-square" alt="Artwork"></picture> | Locked old files, imports and icons set in Steam no longer lead to wrong artwork |
+| <picture><img src="https://img.shields.io/badge/Artwork-8B5CF6?style=flat-square" alt="Artwork"></picture> | Selected files survive errors, Clear Art also removes loose icons, the game list survives loading errors |
+| <picture><img src="https://img.shields.io/badge/Artwork-8B5CF6?style=flat-square" alt="Artwork"></picture> | Current Grids no longer shows a broken image after Clear Art |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | A zip can no longer write files outside the artwork folder, a broken export is reported |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | A good backup is never replaced by an empty one, skipped images are reported |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Imported artwork replaces old files with another extension |
+| <picture><img src="https://img.shields.io/badge/Cleaning-14B8A6?style=flat-square" alt="Cleaning"></picture> | Conflict numbering when cleaning up starts at 1 instead of 2 |
+| <picture><img src="https://img.shields.io/badge/Cleaning-14B8A6?style=flat-square" alt="Cleaning"></picture> | "Clean" no longer deletes artwork of other Steam accounts and asks if the list of games is incomplete |
+| <picture><img src="https://img.shields.io/badge/Cleaning-14B8A6?style=flat-square" alt="Cleaning"></picture> | The window for duplicate images shows both side by side in a fitting size |
+| <picture><img src="https://img.shields.io/badge/Games-3B82F6?style=flat-square" alt="Games"></picture> | Loading no longer gets stuck on errors, switching the Steam account reloads everything |
+| <picture><img src="https://img.shields.io/badge/Games-3B82F6?style=flat-square" alt="Games"></picture> | Manual games: Added only appears if the game was really added, and the custom art mark is correct |
+| <picture><img src="https://img.shields.io/badge/Search-0EA5E9?style=flat-square" alt="Search"></picture> | SteamGridDB finds the right game by its Steam ID |
+| <picture><img src="https://img.shields.io/badge/Search-0EA5E9?style=flat-square" alt="Search"></picture> | The search text is cleared when the filter changes, Ctrl+F no longer fails with dropdowns |
+| <picture><img src="https://img.shields.io/badge/Display-EC4899?style=flat-square" alt="Display"></picture> | The page info below the images no longer counts one too many and shows 0 when nothing was found |
+| <picture><img src="https://img.shields.io/badge/Display-EC4899?style=flat-square" alt="Display"></picture> | Lists no longer stay empty after searching or resizing, no artwork of the previous game, "Missing Grids Only" no longer crashes |
+| <picture><img src="https://img.shields.io/badge/Display-EC4899?style=flat-square" alt="Display"></picture> | Game names with angle brackets are shown completely in tooltips |
+| <picture><img src="https://img.shields.io/badge/Dialogs-D946EF?style=flat-square" alt="Dialogs"></picture> | Questions appear one after another and can no longer be dismissed with Esc |
+| <picture><img src="https://img.shields.io/badge/Dialogs-D946EF?style=flat-square" alt="Dialogs"></picture> | Manual games can be saved, original artwork is applied to the right type, batch jobs can be cancelled |
+| <picture><img src="https://img.shields.io/badge/Tools-F59E0B?style=flat-square" alt="Tools"></picture> | Start menu icons: big images are scaled down, the old icon is kept on errors |
+| <picture><img src="https://img.shields.io/badge/Tools-F59E0B?style=flat-square" alt="Tools"></picture> | Batch Apply only starts with internet and API key, Missing also finds games after Clear Art |
+| <picture><img src="https://img.shields.io/badge/Startup-E5A00D?style=flat-square" alt="Startup"></picture> | Starting without an internet connection no longer freezes the app, it asks whether to continue offline |
+| <picture><img src="https://img.shields.io/badge/Startup-E5A00D?style=flat-square" alt="Startup"></picture> | Unusual profile names, accounts without games and other programs on port 8080 no longer close the app |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Custom names, remembered images and the list view survive a restart |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | A damaged settings file no longer prevents the start, API keys are no longer logged |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | A locked file no longer resets the settings, API keys are saved for the selected account, the log folder opens |
+| <picture><img src="https://img.shields.io/badge/Security-2EA44F?style=flat-square" alt="Security"></picture> | Notes of other users are only shown as text |
+
+</details>
+
+## 3.32.0
+
+- First own version of this repo, based on Steam Art Manager 3.32.0
+- Removed the update check of the original, the app no longer downloads updates from there
+
+Older versions: [changelog of the original](CHANGELOG-ORIGINAL.md)

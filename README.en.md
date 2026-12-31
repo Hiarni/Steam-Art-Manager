@@ -13,7 +13,7 @@ For Windows and Linux · artwork from SteamGridDB or your own files
 ![Rust](https://img.shields.io/badge/Rust-Backend-dea584?logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/License-GPL--3.0-f5a623)
 
-[**Download**](../../releases/latest) · [**Changelog**](CHANGELOG.md)
+[**Download**](../../releases/latest) · [**Changelog**](CHANGELOG.en.md)
 
 </div>
 
@@ -31,7 +31,9 @@ The files are attached to the [latest release](../../releases/latest):
 | Linux (Debian, Ubuntu) | `Steam.Art.Manager_…_amd64.deb` |
 | Linux (others) | Make `Steam.Art.Manager_…_amd64.AppImage` executable and start it |
 
-On startup the app asks GitHub whether there is a new version and shows what has changed. After you agree, it downloads and installs the version; unsigned or altered files are rejected. The `.deb` package only gets a link to the download page. *Skip* closes the message until the next start.
+On startup the app asks GitHub whether there is a new version and shows what has changed. After you agree, it downloads and installs the version; unsigned or altered files are rejected. The `.deb` package only gets a link to the download page. *Skip* closes the message until the next start. Version 3.32.0 does not have this check yet, update from there once by hand.
+
+![Window with a new version and its changes](docs/update.png)
 
 ## What it does
 
@@ -52,7 +54,7 @@ On startup the app asks GitHub whether there is a new version and shows what has
 1. Start the app and enter your SteamGridDB key in the settings (see [Settings](#settings)).
 2. Pick a game under *Games*; switch between *Steam* and *Non Steam* at the top.
 3. Under *Grids*, choose the art type with *Type* and click an image. Nothing is applied until you save, so you can edit many games at once.
-4. Click *Save* at the bottom. *Cancel* discards all changes.
+4. Click *Save* at the bottom. *Cancel* discards all changes. Before the app changes non-Steam shortcuts, it keeps a copy of their file as `shortcuts.vdf.bak`.
 
 Without internet the app can start offline if you want. *Go Online* at the bottom reconnects to SteamGridDB.
 
@@ -99,7 +101,7 @@ Every game has its own buttons: *Grids* shows all five images it has right now, 
 The buttons only show symbols, the name appears when you hover over them. In this order:
 
 - **Export / Import:** back up all artwork to a zip file or restore it from one.
-- **Batch Apply:** set the first matching SteamGridDB image for all selected games, for the chosen art type or for all five with *All Grid Types*.
+- **Batch Apply:** set the first matching SteamGridDB image for all selected games, for the chosen art type or for all five with *All Grid Types*. Needs an internet connection and the SteamGridDB key.
 - **Manage Manual Games:** add Steam games the app does not find on its own, by search or by hand. They are loaded on every start.
 - **Clean Grids:** remove images that no longer belong to any game, for example from demos or deleted shortcuts. With *Custom* you choose the games yourself.
 - **Update Game Tiles:** match the icons of existing Steam entries in the Start menu to the icons you changed.
@@ -148,7 +150,7 @@ into `src-tauri/target/release/bundle/` (`msi` on Windows, `deb` and `AppImage` 
 
 ## Origin
 
-This repo is based on [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 by Travis Lane (Tormak). It is a separate continuation and not the official project. It has been changed since December 2026; updates come only from this repo, not from the original. The changelog up to 3.31.0 comes from the original.
+This repo is based on [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 by Travis Lane (Tormak). It is a separate continuation and not the official project. It has been changed since December 2026; updates come only from this repo, not from the original. Its changelog up to 3.31.0 is in [CHANGELOG-ORIGINAL.md](CHANGELOG-ORIGINAL.md).
 
 Steam is a trademark of Valve Corporation. This project is not affiliated with Valve, Steam or SteamGridDB.
 
