@@ -98,7 +98,10 @@
 
   let steamGridKey = $state($steamGridDBKey);
   let steamAPIKey = $state($steamKey);
-  let steamInstallLocation = $state($steamInstallPath);
+  // ? Differs from the store if a new path was saved without reloading.
+  const getSavedInstallPath = () =>
+    SettingsController.get<string>("steamInstallPath") || $steamInstallPath;
+  let steamInstallLocation = $state(getSavedInstallPath());
   let useCEFInjectionSetting = $state($useCEFInjection);
   let debugModeSetting = $state($debugMode);
   let cacheSelectedGridsSetting = $state($cacheSelectedGrids);
@@ -138,7 +141,14 @@
     if (languageSetting !== $language) $language = languageSetting;
 
     // ? The following ones might restart the app.
-    if (steamInstallLocation !== "") $steamInstallPath = steamInstallLocation;
+    if (steamInstallLocation === $steamInstallPath) {
+      await SettingsController.set("steamInstallPath", steamInstallLocation);
+    } else if (
+      steamInstallLocation !== "" &&
+      steamInstallLocation !== getSavedInstallPath()
+    ) {
+      $steamInstallPath = steamInstallLocation;
+    }
 
     if (JSON.stringify(appTypesSetting) !== JSON.stringify($appTypes))
       $appTypes = [...appTypesSetting];
@@ -195,7 +205,7 @@
     selectedUserId = $activeUserId.toString();
     steamGridKey = $steamGridDBKey;
     steamAPIKey = $steamKey;
-    steamInstallLocation = $steamInstallPath;
+    steamInstallLocation = getSavedInstallPath();
     debugModeSetting = $debugMode;
     useCEFInjectionSetting = $useCEFInjection;
     appTypesSetting = [...$appTypes];

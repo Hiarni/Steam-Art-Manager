@@ -108,6 +108,8 @@ export class SettingsController {
    */
   static async finishWriting(): Promise<boolean> {
     await SettingsController.pendingWrite;
+    // ? The changed values count as written, so nothing else would try it again.
+    if (SettingsController.hasWriteFailed) await SettingsController.writeSettings(SettingsController.settings);
     return !SettingsController.hasWriteFailed;
   }
 
@@ -551,10 +553,13 @@ export class SettingsController {
    * Registers the store listeners responsible for automatically updating the settings.
    */
   static registerSubs() {
+    let activePath = SettingsController.oldValues["steamInstallPath"];
+
     SettingsController.subscriptions = [
       steamInstallPath.subscribe(async (newPath) => {
-        if (newPath !== SettingsController.oldValues["steamInstallPath"]) {
-          const oldPath = SettingsController.oldValues["steamInstallPath"];
+        if (newPath !== activePath) {
+          const oldPath = activePath;
+          activePath = newPath;
           SettingsController.set("steamInstallPath", newPath);
   
           if (oldPath) {
@@ -570,13 +575,10 @@ export class SettingsController {
               await restartApp();
             } else {
               // ? The loaded games belong to the old path, the new one is used after the next start.
-              SettingsController.oldValues["steamInstallPath"] = oldPath;
+              activePath = oldPath;
               steamInstallPath.set(oldPath);
-              return;
             }
           }
-          
-          SettingsController.oldValues["steamInstallPath"] = newPath;
         }
       }),
       // * See src/components/modals/settings/SettingsModal.svelte for `sgdbApiKey` and `steamApiKeyMap` handling.
