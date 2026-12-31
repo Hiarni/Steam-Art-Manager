@@ -9,8 +9,8 @@
     unfilteredLibraryCache,
   } from "@stores/AppState";
   import { currentGridsAppid, showCurrentGridsModal } from "@stores/Modals";
-  import { convertFileSrc } from "@tauri-apps/api/core";
   import { GridTypes } from "@types";
+  import { getImageUrl } from "@utils";
   import ModalBody from "./modal-utils/ModalBody.svelte";
 
   /**
@@ -48,10 +48,10 @@
 
       if (filteredCache === "REMOVE") {
         if (unfilteredCache) {
-          sources[gridType] = convertFileSrc(unfilteredCache);
+          sources[gridType] = getImageUrl(unfilteredCache);
         }
       } else if (filteredCache) {
-        sources[gridType] = convertFileSrc(filteredCache);
+        sources[gridType] = getImageUrl(filteredCache);
       }
     }
 

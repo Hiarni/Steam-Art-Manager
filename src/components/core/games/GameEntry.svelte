@@ -15,8 +15,8 @@
     unfilteredLibraryCache,
   } from "@stores/AppState";
   import { currentGridsAppid, showCurrentGridsModal } from "@stores/Modals";
-  import { convertFileSrc } from "@tauri-apps/api/core";
   import { GridTypes, type GameStruct, type LibraryCacheEntry } from "@types";
+  import { getImageUrl } from "@utils";
   import GridEntry from "./grid-view/GridEntry.svelte";
   import ListEntry from "./list-view/ListEntry.svelte";
 
@@ -111,9 +111,9 @@
     const image =
       grids?.[type] === "REMOVE" ? originalGrids?.[type] : grids?.[type];
 
-    iconPath = icon ? convertFileSrc(icon) : "";
+    iconPath = icon ? getImageUrl(icon) : "";
     showIcon = !!icon;
-    imagePath = image ? convertFileSrc(image) : "";
+    imagePath = image ? getImageUrl(image) : "";
     showImage = !!image;
   }
 

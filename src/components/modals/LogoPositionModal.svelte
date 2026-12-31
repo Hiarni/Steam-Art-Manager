@@ -30,9 +30,8 @@
     unfilteredLibraryCache,
   } from "@stores/AppState";
   import { showLogoPositionModal } from "@stores/Modals";
-  import { convertFileSrc } from "@tauri-apps/api/core";
   import type { LogoPinPositions } from "@types";
-  import { IMAGE_FADE_OPTIONS } from "@utils";
+  import { getImageUrl, IMAGE_FADE_OPTIONS } from "@utils";
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import ModalBody from "./modal-utils/ModalBody.svelte";
@@ -201,9 +200,9 @@
     if ($appLibraryCache[$selectedGameAppId]?.Hero) {
       if ($appLibraryCache[$selectedGameAppId].Hero === "REMOVE") {
         const heroImagePath = $unfilteredLibraryCache[$selectedGameAppId]?.Hero;
-        heroPath = heroImagePath ? convertFileSrc(heroImagePath) : "";
+        heroPath = heroImagePath ? getImageUrl(heroImagePath) : "";
       } else {
-        heroPath = convertFileSrc($appLibraryCache[$selectedGameAppId].Hero);
+        heroPath = getImageUrl($appLibraryCache[$selectedGameAppId].Hero);
       }
     } else {
       heroPath = "";
@@ -212,9 +211,9 @@
     if ($appLibraryCache[$selectedGameAppId]?.Logo) {
       if ($appLibraryCache[$selectedGameAppId].Logo === "REMOVE") {
         const logoImagePath = $unfilteredLibraryCache[$selectedGameAppId]?.Logo;
-        logoPath = logoImagePath ? convertFileSrc(logoImagePath) : "";
+        logoPath = logoImagePath ? getImageUrl(logoImagePath) : "";
       } else {
-        logoPath = convertFileSrc($appLibraryCache[$selectedGameAppId].Logo);
+        logoPath = getImageUrl($appLibraryCache[$selectedGameAppId].Logo);
       }
     }
 
