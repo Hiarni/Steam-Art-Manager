@@ -196,7 +196,6 @@ async fn validate_steam_path(app_handle: AppHandle, target_path: String) -> bool
     return false;
 }
 
-#[tauri::command]
 /// Adds the provided path to Tauri FS and Asset scope.
 async fn add_path_to_scope(app_handle: AppHandle, target_path: String) -> bool {
     let path_as_buf: PathBuf = PathBuf::from(&target_path);
@@ -304,18 +303,10 @@ fn main() {
       logger::frontend_log_core_handler,
       logger::frontend_log_batch_handler,
       steam::local_files::file_readers::get_steam_users,
-      steam::local_files::file_paths::frontend_get_grids_directory,
       steam::local_files::file_paths::frontend_get_library_cache_directory_handler,
-      steam::local_files::file_paths::frontend_get_appinfo_path_handler,
-      steam::local_files::file_paths::frontend_get_shortcuts_path_handler,
-      steam::local_files::file_paths::frontend_get_localconfig_path_handler,
-      steam::local_files::file_paths::get_sourcemod_path,
-      steam::local_files::file_paths::get_goldsrc_path,
-      steam::local_files::file_paths::frontend_get_libraryfolders_path_handler,
       start_menu_tiles::get_apps_with_tiles,
       start_menu_tiles::write_app_tiles,
       grids_cache_loader::get_cache_data,
-      add_path_to_scope,
       toggle_dev_tools,
       open_log_directory,
       add_steam_to_scope,

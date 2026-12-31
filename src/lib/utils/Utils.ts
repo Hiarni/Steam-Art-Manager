@@ -89,33 +89,6 @@ export function onlyOnKey(key: string, listener: (e?: KeyboardEvent) => void): (
 }
 
 /**
- * Gets the id and grid type from a grids filename.
- * @param gridName The filename of the grid.
- * @returns A tuple of [appid, gridType].
- */
-export function getIdFromGridName(gridName: string): [string, string] {
-  const dotIndex = gridName.indexOf(".");
-  const underscoreIndex = gridName.indexOf("_");
-  const name = gridName.substring(0, dotIndex);
-
-  if (underscoreIndex > 0) {
-    const id = name.substring(0, underscoreIndex);
-    const type = name.substring(underscoreIndex + 1);
-
-    return [ id, type ];
-  } else if (name.endsWith("p")) {
-    const id = name.substring(0, name.length - 1);
-    return [ id, "capsule" ];
-  } else {
-    if (gridName.substring(dotIndex+1) === "json") {
-      return [ name, "logoposition" ];
-    } else {
-      return [ name, "wide_capsule" ];
-    }
-  }
-}
-
-/**
  * Handles showing the Steam install path selection dialog.
  */
 export async function steamDialogSequence(): Promise<void> {

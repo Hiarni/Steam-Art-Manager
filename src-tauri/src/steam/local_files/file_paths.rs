@@ -98,16 +98,6 @@ pub fn get_grids_directory(
     return grids_dir;
 }
 
-#[tauri::command]
-/// Gets the steam grids directory.
-pub fn frontend_get_grids_directory(
-    app_handle: AppHandle,
-    steam_path: String,
-    steam_active_user_id: String,
-) -> String {
-    return get_grids_directory(&app_handle, steam_path, steam_active_user_id);
-}
-
 /// Gets the steam library cache directory.
 pub fn get_library_cache_directory(app_handle: &AppHandle, steam_path: String) -> String {
     logger::log_core(&app_handle, "Getting steam library cache folder...", 0);
@@ -152,12 +142,6 @@ pub fn get_appinfo_path(app_handle: &AppHandle, steam_path: String) -> String {
         .replace("\\", "/");
 }
 
-#[tauri::command]
-/// Gets the steam appinfo.vdf path.
-pub fn frontend_get_appinfo_path_handler(app_handle: AppHandle, steam_path: String) -> String {
-    return get_appinfo_path(&app_handle, steam_path);
-}
-
 /// Gets the steam shortcuts.vdf path.
 pub fn get_shortcuts_path(
     app_handle: &AppHandle,
@@ -186,16 +170,6 @@ pub fn get_shortcuts_path(
             .to_owned()
             .replace("\\", "/");
     }
-}
-
-#[tauri::command]
-/// Gets the steam shortcuts.vdf path.
-pub fn frontend_get_shortcuts_path_handler(
-    app_handle: AppHandle,
-    steam_path: String,
-    steam_active_user_id: String,
-) -> String {
-    return get_shortcuts_path(&app_handle, steam_path, steam_active_user_id);
 }
 
 /// Gets the steam localconfig.vdf path.
@@ -228,79 +202,12 @@ pub fn get_localconfig_path(
     }
 }
 
-#[tauri::command]
-/// Gets the steam localconfig.vdf path.
-pub fn frontend_get_localconfig_path_handler(
-    app_handle: AppHandle,
-    steam_path: String,
-    steam_active_user_id: String,
-) -> String {
-    return get_localconfig_path(&app_handle, steam_path, steam_active_user_id);
-}
-
 /// Gets the steam libraryfolders.vdf path.
 pub fn get_libraryfolders_path(app_handle: &AppHandle, steam_path: String) -> String {
     logger::log_core(app_handle, "Getting steam libraryfolders.vdf...", 0);
 
     let steam_root: PathBuf = PathBuf::from(steam_path);
     let joined_path: PathBuf = steam_root.join("steamapps/libraryfolders.vdf");
-
-    if joined_path.as_path().exists() {
-        return joined_path
-            .to_str()
-            .expect("Should have been able to convert to a string.")
-            .to_owned()
-            .replace("\\", "/");
-    } else {
-        // * It will won't get read because it doesn't exist.
-        return joined_path
-            .to_str()
-            .expect("Should have been able to convert to a string.")
-            .to_owned()
-            .replace("\\", "/");
-    }
-}
-
-#[tauri::command]
-/// Gets the steam libraryfolders.vdf path.
-pub fn frontend_get_libraryfolders_path_handler(
-    app_handle: AppHandle,
-    steam_path: String,
-) -> String {
-    return get_libraryfolders_path(&app_handle, steam_path);
-}
-
-#[tauri::command]
-/// Gets the steam sourcemod path.
-pub fn get_sourcemod_path(app_handle: AppHandle, steam_path: String) -> String {
-    logger::log_core(&app_handle, "Getting steam sourcemod path...", 0);
-
-    let steam_root: PathBuf = PathBuf::from(steam_path);
-    let joined_path: PathBuf = steam_root.join("steamapps/sourcemods");
-
-    if joined_path.as_path().exists() {
-        return joined_path
-            .to_str()
-            .expect("Should have been able to convert to a string.")
-            .to_owned()
-            .replace("\\", "/");
-    } else {
-        // * It will won't get read because it doesn't exist.
-        return joined_path
-            .to_str()
-            .expect("Should have been able to convert to a string.")
-            .to_owned()
-            .replace("\\", "/");
-    }
-}
-
-#[tauri::command]
-/// Gets the steam goldsrc path.
-pub fn get_goldsrc_path(app_handle: AppHandle, steam_path: String) -> String {
-    logger::log_core(&app_handle, "Getting steam goldsrc path...", 0);
-
-    let steam_root: PathBuf = PathBuf::from(steam_path);
-    let joined_path: PathBuf = steam_root.join("steamapps/sourcemods/Half-Life");
 
     if joined_path.as_path().exists() {
         return joined_path

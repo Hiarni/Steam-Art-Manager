@@ -290,6 +290,3 @@ export const STEAM_FEATURES_ID_MAP: Record<string, {
         show_in_search: true,
     },
 }
-
-// * gotten from looking at the source code for "StoreFeaturesModule.V5".
-export const STEAM_FEATURES_TO_RENDER = Object.keys(STEAM_FEATURES_ID_MAP).map(key => parseInt(key))

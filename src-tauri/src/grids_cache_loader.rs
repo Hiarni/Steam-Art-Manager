@@ -343,7 +343,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let icon = dir.join("abc.jpg");
         let backup = dir.join("abc.jpg.sarm-original");
-        let mut original_of = || {
+        let original_of = || {
             let (mut grids, mut unfiltered) = (Map::new(), Map::new());
             add_library_file_to_cache(icon.clone(), "1", "icon", &mut grids, &mut unfiltered);
             assert_eq!(grids["1"]["Icon"], icon.to_str().unwrap());

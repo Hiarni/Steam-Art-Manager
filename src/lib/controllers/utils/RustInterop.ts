@@ -47,13 +47,6 @@ export class RustInterop {
   }
 
   /**
-   * Adds the provided path to the file access scope.
-   */
-  static async addPathToScope(path: string): Promise<boolean> {
-    return await invoke<boolean>("add_path_to_scope", { targetPath: path });
-  }
-
-  /**
    * Cleans the app's log file.
    */
   static async cleanOutLog(): Promise<void> {
@@ -91,57 +84,6 @@ export class RustInterop {
    */
   static async logToBatchApplyFile(message: string, level: LogLevel): Promise<void> {
     await invoke("frontend_log_batch_handler", { message: message, level: level });
-  }
-
-  /**
-   * Gets the active steam user's grids directory.
-   * @param activeUserId The id of the active user.
-   * @returns A promise resolving to the active steam user's grids directory.
-   */
-  static async getGridsDirectory(activeUserId: string): Promise<string> {
-    return await invoke<string>("frontend_get_grids_directory", { steamPath: RustInterop.steamPath, steamActiveUserId: activeUserId });
-  }
-
-  /**
-   * Gets the active steam user's appinfo.vdf path.
-   * @returns A promise resolving to the active steam user's appinfo.vdf path.
-   */
-  static async getAppinfoPath(): Promise<string> {
-    return await invoke<string>("frontend_get_appinfo_path_handler", { steamPath: RustInterop.steamPath });
-  }
-
-  /**
-   * Gets the active steam user's shortcuts.vdf path.
-   * @param activeUserId The id of the active user.
-   * @returns A promise resolving to the active steam user's shortcuts.vdf path.
-   */
-  static async getShortcutsPath(activeUserId: string): Promise<string> {
-    return await invoke<string>("frontend_get_shortcuts_path_handler", { steamPath: RustInterop.steamPath, steamActiveUserId: activeUserId });
-  }
-
-  /**
-   * Gets the active steam user's localconfig.vdf path.
-   * @param activeUserId The id of the active user.
-   * @returns A promise resolving to the active steam user's localconfig.vdf path.
-   */
-  static async getLocalconfigPath(activeUserId: string): Promise<string> {
-    return await invoke<string>("frontend_get_localconfig_path_handler", { steamPath: RustInterop.steamPath, steamActiveUserId: activeUserId });
-  }
-
-  /**
-   * Gets the sourcemods directory path.
-   * @returns A promise resolving to the sourcemods path.
-   */
-  static async getSourcemodPath(): Promise<string> {
-    return await invoke<string>("get_sourcemod_path", { steamPath: RustInterop.steamPath });
-  }
-
-  /**
-   * Gets the goldsrc path.
-   * @returns A promise resolving to the goldsrc path.
-   */
-  static async getGoldsrcPath(activeUserId: string): Promise<string> {
-    return await invoke<string>("get_goldsrc_path", { steamPath: RustInterop.steamPath });
   }
 
   /**
