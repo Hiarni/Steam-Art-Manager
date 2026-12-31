@@ -175,25 +175,15 @@ async fn validate_steam_path(app_handle: AppHandle, target_path: String) -> bool
 
     add_path_to_scope(app_handle, steam_path_str).await;
 
-    if steam_path.exists() {
-        let contents_res = fs::read_dir(steam_path);
-        let mut contents = contents_res
-            .ok()
-            .expect("Should have been able to read the provided directory.");
+    return contains_steam(&steam_path);
+}
 
-        return contents.any(|entry_res| {
-            if entry_res.is_ok() {
-                let entry = entry_res.ok().expect("Entry should have been ok");
-
-                return entry.file_name().eq_ignore_ascii_case("steam.exe")
-                    || entry.file_name().eq_ignore_ascii_case("steam.sh");
-            }
-
-            return false;
-        });
-    }
-
-    return false;
+/// Checks if the path is a folder with a Steam installation.
+fn contains_steam(path: &Path) -> bool {
+    return fs::read_dir(path).into_iter().flatten().flatten().any(|entry| {
+        entry.file_name().eq_ignore_ascii_case("steam.exe")
+            || entry.file_name().eq_ignore_ascii_case("steam.sh")
+    });
 }
 
 /// Adds the provided path to Tauri FS and Asset scope.
@@ -393,4 +383,23 @@ fn main() {
     })
     .run(tauri::generate_context!())
     .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_folders_can_contain_steam() {
+        let dir = std::env::temp_dir().join(format!("sarm-path-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        assert!(!contains_steam(&dir));
+
+        fs::write(dir.join("Steam.exe"), "x").unwrap();
+        assert!(contains_steam(&dir));
+        assert!(!contains_steam(&dir.join("Steam.exe")));
+        assert!(!contains_steam(&dir.join("missing")));
+
+        fs::remove_dir_all(dir).unwrap();
+    }
 }
