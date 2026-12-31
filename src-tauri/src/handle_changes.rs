@@ -267,8 +267,10 @@ fn apply_image_changes(
         if let Err(err) = remove_res {
             errors.push(format!("Failed to remove {}: {}", old_path, err));
             // ? Steam might prefer the old image if both exist. Without the new one, saving can be repeated.
-            if changed_path.targetPath != REMOVE {
-                let _ = fs::remove_file(&changed_path.targetPath);
+            let target = &changed_path.targetPath;
+            if target != REMOVE && comparable_path(target) != comparable_path(&changed_path.sourcePath)
+            {
+                let _ = fs::remove_file(target);
             }
             failed.push(changed_path);
         }
@@ -690,22 +692,28 @@ mod tests {
     fn new_image_is_removed_if_the_old_one_stays() {
         let dir = TestDir::new("locked");
         let new = dir.write("new.jpg", "new");
-        // A folder can't be removed like a file.
-        let old = dir.grids.join("1p.png");
-        fs::create_dir_all(&old).unwrap();
+        let existing = dir.write("config/grid/2p.jpg", "chosen");
 
-        let changed = filter_paths(
-            &dir.grids,
-            &serde_json::from_value(json!({ "1": { "Capsule": new } })).unwrap(),
-            &serde_json::from_value(json!({ "1": { "Capsule": old } })).unwrap(),
-            &Map::new(),
-        )
-        .unwrap();
-        let (applied, errors) = apply_image_changes(&changed, &dir.grids).unwrap();
+        // The second one is already in place, so it must not be removed.
+        for (appid, source) in [("1", &new), ("2", &existing)] {
+            // A folder can't be removed like a file.
+            let old = dir.grids.join(format!("{}p.png", appid));
+            fs::create_dir_all(&old).unwrap();
 
-        assert_eq!((applied.len(), errors.len()), (0, 1));
-        assert!(old.exists());
+            let changed = filter_paths(
+                &dir.grids,
+                &serde_json::from_value(json!({ appid: { "Capsule": source } })).unwrap(),
+                &serde_json::from_value(json!({ appid: { "Capsule": old } })).unwrap(),
+                &Map::new(),
+            )
+            .unwrap();
+            let (applied, errors) = apply_image_changes(&changed, &dir.grids).unwrap();
+
+            assert_eq!((applied.len(), errors.len()), (0, 1));
+            assert!(old.exists());
+        }
         assert!(!dir.grids.join("1p.jpg").exists());
+        assert_eq!(dir.read("config/grid/2p.jpg").unwrap(), "chosen");
     }
 
     #[test]

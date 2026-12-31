@@ -258,6 +258,8 @@ export class AppController {
     if (!succeeded) {
       get(showErrorSnackbar)({ message: "Changes failed." });
       LogController.error(`Changes failed. ${result.error}`);
+      // ? Some icons might have been written nevertheless.
+      originalSteamShortcuts.set(Object.values(await RustInterop.readShortcutsVdf(userId.toString())));
       return false;
     }
 
@@ -376,10 +378,10 @@ export class AppController {
     const shortcut = shortcuts.find((shortcut) => shortcut.appid.toString() === appId);
     const originalShortcut = get(originalSteamShortcuts).find((shortcut) => shortcut.appid.toString() === appId);
     // ? An icon that was set in Steam itself is none of the app's business.
-    const keepsIcon = !!shortcut && !AppController.isOwnIcon(appId, originalShortcut?.icon);
+    const keepsIcon = !!shortcut && !!originalShortcut?.icon && !AppController.isOwnIcon(appId, originalShortcut.icon);
 
     if (shortcut) {
-      shortcut.icon = keepsIcon ? originalShortcut?.icon ?? "" : "";
+      shortcut.icon = keepsIcon ? originalShortcut.icon : "";
       steamShortcuts.set(structuredClone(shortcuts));
     }
 
@@ -894,6 +896,7 @@ export class AppController {
         selectedGameAppId.set("");
 
         // ? The previous user's data must never be saved for the new user.
+        SteamController.loadedApps = [];
         for (const store of [ steamGames, nonSteamGames, steamShortcuts, originalSteamShortcuts ]) store.set([]);
         for (const store of [ appLibraryCache, originalAppLibraryCache, unfilteredLibraryCache, steamLogoPositions, originalLogoPositions ]) store.set({});
 

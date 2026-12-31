@@ -286,7 +286,6 @@ export class SteamController {
   static async getUserApps(): Promise<void> {
     const userId = get(activeUserId);
     this.knownSteamAppIds = [];
-    this.loadedApps = [];
     this.knowsAllApps = false;
 
     const libraryCacheDir = await RustInterop.getLibraryCacheDirectory();
