@@ -77,6 +77,25 @@ pub struct Progress {
     total: u64,
 }
 
+/// Checks if the program is located in the mounted AppImage.
+fn is_app_image(exe: &Path, app_dir: &Path) -> bool {
+    return !app_dir.as_os_str().is_empty() && exe.starts_with(app_dir);
+}
+
+/// The AppImage this app runs from.
+/// The variables are also set if the app was started by another AppImage, for example a terminal.
+fn app_image() -> Option<PathBuf> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+
+    let app_image = std::env::var_os("APPIMAGE")?;
+    let app_dir = fs::canonicalize(std::env::var_os("APPDIR")?).ok()?;
+    let exe = std::env::current_exe().ok()?;
+
+    return is_app_image(&exe, &app_dir).then(|| PathBuf::from(app_image));
+}
+
 /// The file ending of the package that can be installed on this system.
 fn package_suffix() -> Option<&'static str> {
     if cfg!(target_os = "windows") {
@@ -84,7 +103,7 @@ fn package_suffix() -> Option<&'static str> {
     }
 
     // ? A deb package belongs to the package manager, only the AppImage can replace itself.
-    return std::env::var_os("APPIMAGE").map(|_| "_amd64.AppImage");
+    return app_image().map(|_| "_amd64.AppImage");
 }
 
 /// Checks the signature of a package. It is part of the release notes, one line per package: "<name> <signature>".
@@ -210,6 +229,10 @@ pub async fn check_for_update(
 
     let current = &app_handle.package_info().version;
     let Some(version) = newer_version(&release, current) else {
+        // ? The package of the installed update isn't needed anymore.
+        if let Ok(dir) = updates_dir(&app_handle) {
+            let _ = fs::remove_dir_all(dir);
+        }
         return Ok(None);
     };
 
@@ -266,19 +289,21 @@ async fn download_package(
     return Ok(());
 }
 
+/// The folder of the downloaded packages.
+fn updates_dir(app_handle: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app_handle.path().app_local_data_dir();
+    return Ok(dir.map_err(|e| e.to_string())?.join("updates"));
+}
+
 /// Where the package is stored. An AppImage has to be next to the current one, so that it can replace it.
 fn download_path(app_handle: &AppHandle, package: &Package) -> Result<PathBuf, String> {
-    if let Some(app_image) = std::env::var_os("APPIMAGE").filter(|_| cfg!(target_os = "linux")) {
-        let mut path = app_image;
+    if let Some(app_image) = app_image() {
+        let mut path = app_image.into_os_string();
         path.push(".new");
         return Ok(PathBuf::from(path));
     }
 
-    let dir = app_handle
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("updates");
+    let dir = updates_dir(app_handle)?;
 
     // ? Only contains packages of former updates.
     let _ = fs::remove_dir_all(&dir);
@@ -333,7 +358,7 @@ fn install(app_handle: &AppHandle, path: &Path) -> Result<(), String> {
 fn install(app_handle: &AppHandle, path: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
 
-    let app_image = std::env::var_os("APPIMAGE").ok_or("This is not an AppImage")?;
+    let app_image = app_image().ok_or("This is not an AppImage")?;
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
     fs::rename(path, app_image).map_err(|e| e.to_string())?;
 
@@ -366,6 +391,15 @@ mod tests {
         rand::SystemRandom,
         signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair},
     };
+
+    #[test]
+    fn only_the_own_app_image_counts() {
+        let exe = Path::new("/tmp/.mount_sarm/usr/bin/steam-art-manager");
+
+        assert!(is_app_image(exe, Path::new("/tmp/.mount_sarm")));
+        assert!(!is_app_image(exe, Path::new("/tmp/.mount_terminal")));
+        assert!(!is_app_image(exe, Path::new("")));
+    }
 
     const NAME: &str = "Steam.Art.Manager_9.9.9_x64_en-US.msi";
     const SUFFIX: &str = "_x64_en-US.msi";

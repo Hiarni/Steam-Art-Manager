@@ -53,58 +53,56 @@
 {#if $showUpdateModal}
   <UpdateModal />
 {/if}
-{#if !$showUpdateModal}
-  {#if $showDialogModal}
-    <DialogModal />
-  {/if}
-  {#if $showProgressModal}
-    <ProgressModal />
-  {/if}
-  {#if $showSteamPathModal}
-    <SteamPathModal />
-  {/if}
-  {#if $showGameSearchModal}
-    <GameSearchModal />
-  {/if}
-  {#if $showGridModal}
-    <GridPreviewModal />
-  {/if}
-  {#if $showBatchApplyProgress}
-    <BatchApplyProgressModal />
-  {/if}
-  {#if $showBatchApplyModal}
-    <BatchApplyModal />
-  {/if}
-  {#if $showManualGamesModal}
-    <ManualGamesModal />
-  {/if}
-  {#if $showCleanGridsModal}
-    <CleanGridsModal />
-  {/if}
-  {#if $showSettingsModal}
-    <SettingsModal />
-  {/if}
-  {#if $showCleanConflictDialog}
-    <CleanConflictDialog />
-  {/if}
-  {#if $showInfoModal}
-    <InfoModal />
-  {/if}
-  {#if $showCurrentGridsModal}
-    <CurrentGridsModal />
-  {/if}
-  {#if $showLogoPositionModal}
-    <LogoPositionModal />
-  {/if}
-  {#if $showUpdateTilesModal}
-    <UpdateTilesModal />
-  {/if}
-  {#if $showToolsModal}
-    <ToolsModal />
-  {/if}
-  {#if $showOriginalGridsModal}
-    <OriginalGridsModal />
-  {/if}
+{#if $showDialogModal}
+  <DialogModal />
+{/if}
+{#if $showProgressModal}
+  <ProgressModal />
+{/if}
+{#if $showSteamPathModal}
+  <SteamPathModal />
+{/if}
+{#if $showGameSearchModal}
+  <GameSearchModal />
+{/if}
+{#if $showGridModal}
+  <GridPreviewModal />
+{/if}
+{#if $showBatchApplyProgress}
+  <BatchApplyProgressModal />
+{/if}
+{#if $showBatchApplyModal}
+  <BatchApplyModal />
+{/if}
+{#if $showManualGamesModal}
+  <ManualGamesModal />
+{/if}
+{#if $showCleanGridsModal}
+  <CleanGridsModal />
+{/if}
+{#if $showSettingsModal}
+  <SettingsModal />
+{/if}
+{#if $showCleanConflictDialog}
+  <CleanConflictDialog />
+{/if}
+{#if $showInfoModal}
+  <InfoModal />
+{/if}
+{#if $showCurrentGridsModal}
+  <CurrentGridsModal />
+{/if}
+{#if $showLogoPositionModal}
+  <LogoPositionModal />
+{/if}
+{#if $showUpdateTilesModal}
+  <UpdateTilesModal />
+{/if}
+{#if $showToolsModal}
+  <ToolsModal />
+{/if}
+{#if $showOriginalGridsModal}
+  <OriginalGridsModal />
 {/if}
 <ErrorSnackbar bind:this={errorSnack} />
 <InfoSnackbar bind:this={infoSnack} />
