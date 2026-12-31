@@ -182,9 +182,10 @@ fn newer_version(release: &Release, current: &Version) -> Option<Version> {
 /// Gets the list of changes in one language. The notes contain a German and an English section.
 fn notes_in(notes: &str, language: &str) -> String {
     let mut lines: Vec<&str> = Vec::new();
-    let mut is_wanted = !notes
-        .lines()
-        .any(|line| line.starts_with("## ") && line.trim_end().ends_with(language));
+    // ? Notes without any section are the same for both languages.
+    let mut is_wanted = !notes.lines().map(str::trim_end).any(|line| {
+        line.starts_with("## ") && (line.ends_with("Deutsch") || line.ends_with("English"))
+    });
 
     for line in notes.lines() {
         if line.starts_with("<!--") || line.starts_with("<details") || line.starts_with("| ") {
@@ -490,6 +491,8 @@ mod tests {
         assert_eq!(notes_in(notes, "English"), "* New\n* Better");
         assert_eq!(notes_in(notes, "Deutsch"), "* Neu");
         assert_eq!(notes_in("* Only this\n<!-- x -->", "English"), "* Only this");
+        assert_eq!(notes_in("* Only this\n<!-- x -->", "Deutsch"), "* Only this");
+        assert_eq!(notes_in("Hotfix.\n\n## English\n\n* New", "Deutsch"), "");
     }
 
     #[test]
