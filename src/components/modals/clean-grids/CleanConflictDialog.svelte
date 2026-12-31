@@ -11,7 +11,7 @@
   import ModalBody from "../modal-utils/ModalBody.svelte";
 
   import { showErrorSnackbar, showInfoSnackbar } from "@stores/AppState";
-  import { convertFileSrc } from "@tauri-apps/api/core";
+  import { getImageUrl } from "@utils";
   import { type CleanConflict } from "@types";
   import { CLEAN_CONFLICT_GRID_DIMENSIONS, IMAGE_FADE_OPTIONS } from "@utils";
   import Lazy from "svelte-lazy";
@@ -21,8 +21,8 @@
   let conflictNumber: number = $state(0);
   let conflict: CleanConflict | null | undefined = $state();
   let conflictGridType = $derived(conflict ? conflict.gridType : "");
-  let fileAPath = $derived(conflict ? convertFileSrc(conflict.fileAPath) : "");
-  let fileBPath = $derived(conflict ? convertFileSrc(conflict.fileBPath) : "");
+  let fileAPath = $derived(conflict ? getImageUrl(conflict.fileAPath) : "");
+  let fileBPath = $derived(conflict ? getImageUrl(conflict.fileBPath) : "");
 
   /**
    * Get the next grid conflict.
@@ -99,8 +99,8 @@
   onMount(() => {
     conflict = getNextConflict();
     conflictGridType = conflict!.gridType;
-    fileAPath = convertFileSrc(conflict!.fileAPath);
-    fileBPath = convertFileSrc(conflict!.fileBPath);
+    fileAPath = getImageUrl(conflict!.fileAPath);
+    fileBPath = getImageUrl(conflict!.fileBPath);
   });
 </script>
 
