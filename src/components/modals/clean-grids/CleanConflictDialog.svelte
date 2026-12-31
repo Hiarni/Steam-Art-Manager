@@ -87,6 +87,8 @@
    * Function to call when the user wants to keep both grids.
    */
   function keepBoth(): void {
+    if (isRemoving) return;
+
     LogController.log(
       `Appid: ${conflict!.appid}. Keeping both ${conflict!.fileAName} and ${conflict!.fileBName}.`,
     );
@@ -192,7 +194,12 @@
       disabled={isRemoving}
       width="30%"
     />
-    <Button label={t("Keep Both")} onClick={keepBoth} width="30%" />
+    <Button
+      label={t("Keep Both")}
+      onClick={keepBoth}
+      disabled={isRemoving}
+      width="30%"
+    />
   {/snippet}
 </ModalBody>
 
