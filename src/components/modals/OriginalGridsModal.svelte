@@ -4,6 +4,7 @@
   import { Plus } from "@icons";
   import { CurrentGridImage } from "@layout";
   import {
+    activeUserId,
     currentPlatform,
     Platforms,
     selectedGameAppId,
@@ -48,6 +49,7 @@
     if (!steamAppid || !imageSource || loadingType !== "") return;
 
     const gameId = $selectedGameAppId;
+    const userId = $activeUserId;
     loadingType = type;
 
     try {
@@ -57,8 +59,8 @@
         type,
       );
 
-      if (localPath !== "") {
-        AppController.setCustomArt(localPath, type, gameId);
+      // ? The user could have been switched during the download.
+      if (localPath !== "" && $activeUserId === userId && AppController.setCustomArt(localPath, type, gameId)) {
         $showInfoSnackbar({ message: t("Asset applied!") });
       }
     } finally {

@@ -16,11 +16,11 @@ import { t } from "@i18n";
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see <https://www.gnu.org/licenses/>
  */
-import { Platforms, activeUserId, appLibraryCache, autoGenLogoPos, cacheSelectedGrids, canSave, currentPlatform, customGameNames, gridType, isOnline, loadingGames, manualSteamGames, needsSGDBAPIKey, needsSteamKey, nonSteamGames, originalAppLibraryCache, originalLogoPositions, originalSteamShortcuts, selectedGameAppId, selectedGameName, showErrorSnackbar, showInfoSnackbar, steamGames, steamKey, steamLogoPositions, steamShortcuts, steamUsers, unfilteredLibraryCache } from "@stores/AppState";
+import { Platforms, activeUserId, appLibraryCache, autoGenLogoPos, cacheSelectedGrids, canSave, currentPlatform, customGameNames, gridType, isOnline, loadingGames, manualSteamGames, needsSGDBAPIKey, needsSteamKey, nonSteamGames, originalAppLibraryCache, originalLogoPositions, originalSteamShortcuts, savedManualGames, selectedGameAppId, selectedGameName, showErrorSnackbar, showInfoSnackbar, steamGames, steamKey, steamLogoPositions, steamShortcuts, steamUsers, unfilteredLibraryCache, useCEFInjection } from "@stores/AppState";
 import { cleanConflicts, gameSearchModalCancel, gameSearchModalDefault, gameSearchModalSelect, gridModalInfo, showCleanConflictDialog, showGameSearchModal, showGridModal, showSettingsModal } from "@stores/Modals";
 import { GridTypes, type ChangedPath, type LibraryCacheEntry, type LogoPinPositions, type SGDBGame, type SGDBImage, type SteamLogoConfig, type SteamShortcut } from "@types";
 import * as fs from "@tauri-apps/plugin-fs";
-import { restartApp } from "@utils";
+import { markImagesChanged, restartApp } from "@utils";
 import { createTippy } from "svelte-tippy";
 import { get } from "svelte/store";
 import { hideAll, type Instance, type Props } from "tippy.js";
@@ -96,9 +96,11 @@ export class AppController {
     } catch (e: any) {
       get(showErrorSnackbar)({ message: t("Failed to load games") });
       LogController.error(`Failed to load games. Error: ${e?.message ?? e}`);
-      canSave.set(AppController.hasUnsavedChanges());
     } finally {
-      if (currentLoad === AppController.latestLoad) loadingGames.set(false);
+      if (currentLoad === AppController.latestLoad) {
+        loadingGames.set(false);
+        canSave.set(AppController.hasUnsavedChanges());
+      }
     }
   }
 
@@ -155,6 +157,7 @@ export class AppController {
     const unfilteredCache = get(unfilteredLibraryCache);
     const currentCache = get(appLibraryCache);
     const currentShortcuts = get(steamShortcuts);
+    markImagesChanged(changedPaths.flatMap(({ targetPath, oldPath }) => [ targetPath, oldPath ]));
     const savedCache = succeeded ? structuredClone(writtenCache) : structuredClone(get(originalAppLibraryCache));
 
     for (const { appId, gridType: type, oldPath, targetPath, originalPath } of changedPaths) {
@@ -210,10 +213,10 @@ export class AppController {
     const writtenLogoPos = JSON.stringify(get(steamLogoPositions));
     let steamLogoPos = structuredClone(get(steamLogoPositions));
     const logoPosStrings: Record<string, string> = {};
+    const autoGenPositions: Record<string, SteamLogoConfig> = {};
 
     if (get(autoGenLogoPos)) {
       const newLogoPositions = {...steamLogoPos}
-      const autoGenPositions: Record<string, SteamLogoConfig> = {}
 
       for (const [appid, cache] of Object.entries(libraryCache)) {
         const hasNewLogo = cache.Logo !== originalCache[appid]?.Logo && cache.Logo !== "REMOVE";
@@ -258,6 +261,13 @@ export class AppController {
     if (!succeeded) {
       get(showErrorSnackbar)({ message: t("Changes failed.") });
       LogController.error(`Changes failed. ${result.error}`);
+
+      // ? The saved logos aren't new for the next attempt, their positions would be missing.
+      const missingPositions = changedPaths.filter(({ appId, gridType: type }) => type === GridTypes.LOGO && autoGenPositions[appId]);
+      if (missingPositions.length > 0) {
+        steamLogoPositions.set({ ...Object.fromEntries(missingPositions.map(({ appId }) => [ appId, autoGenPositions[appId] ])), ...get(steamLogoPositions) });
+      }
+
       // ? Some icons might have been written nevertheless.
       originalSteamShortcuts.set(Object.values(await RustInterop.readShortcutsVdf(userId.toString())));
       return false;
@@ -314,7 +324,7 @@ export class AppController {
    * ! Logging incomplete.
    */
   static async clearCachedGrids(): Promise<void> {
-    const choice = await DialogController.ask(t("This Action can't be Undone!"), "WARNING", t("Clearing your cache will permanently delete these images. Are you sure?"), t("Yes"), t("No"));
+    const choice = await DialogController.ask("This Action can't be Undone!", "WARNING", t("Clearing your cache will permanently delete these images. Are you sure?"), t("Yes"), t("No"));
 
     if (choice) {
       await CacheController.invalidateSelectedCache();
@@ -425,9 +435,12 @@ export class AppController {
    * @param path The path of the new art.
    * @param selectedGridType The type to set. Defaults to the selected one.
    * @param selectedGameId The game to set it for. Defaults to the selected one.
+   * @returns Whether the art was set.
    * ? Logging complete.
    */
-  static setCustomArt(path: string, selectedGridType = get(gridType), selectedGameId = get(selectedGameAppId)): void {
+  static setCustomArt(path: string, selectedGridType = get(gridType), selectedGameId = get(selectedGameAppId)): boolean {
+    if (AppController.isLoadingGames()) return false;
+
     const gameName = get(selectedGameName);
     const gameImages = get(appLibraryCache);
 
@@ -449,6 +462,7 @@ export class AppController {
     canSave.set(true);
 
     LogController.log(`Set ${selectedGridType} for ${gameName} (${selectedGameId}) to ${path}.`);
+    return true;
   }
 
   /**
@@ -457,6 +471,8 @@ export class AppController {
    * ? Logging complete.
    */
   static async setSteamGridArt(image: SGDBImage): Promise<void> {
+    if (AppController.isLoadingGames()) return;
+
     const id = image.id.toString();
     const url = image.url;
 
@@ -467,8 +483,14 @@ export class AppController {
     const gameName = get(selectedGameName);
     const selectedGridType = get(gridType);
 
-    const localPath = await CacheController.getGridImage(id, imgUrl);
-    
+    const userId = get(activeUserId);
+
+    await CacheController.restoreSelectedGrid(selectedGameId, selectedGridType, imgUrl);
+    const localPath = await CacheController.getGridImage(id, imgUrl, true, selectedGridType);
+
+    // ? The user could have been switched or the games reloaded during the download.
+    if (get(activeUserId) !== userId || AppController.isLoadingGames()) return;
+
     if (localPath) {
       if (get(cacheSelectedGrids)) {
         await CacheController.cacheSelectedGrid(selectedGameId, selectedGridType, image, localPath);
@@ -555,6 +577,7 @@ export class AppController {
    */
   static async reloadGrids(): Promise<void> {
     const apps = SteamController.loadedApps;
+    markImagesChanged();
     const manualIds = get(manualSteamGames).map((game) => game.appid);
     const libraryCache = await SteamController.getCacheData(apps, get(nonSteamGames));
 
@@ -595,6 +618,16 @@ export class AppController {
   }
 
   /**
+   * Checks if the games are being loaded, notifies the user if so. Changes would be overwritten.
+   */
+  private static isLoadingGames(): boolean {
+    if (!get(loadingGames)) return false;
+
+    get(showErrorSnackbar)({ message: t("Your games aren't loaded yet") });
+    return true;
+  }
+
+  /**
    * Checks if the games are loaded, notifies the user if not.
    */
   private static areGamesLoaded(): boolean {
@@ -610,21 +643,20 @@ export class AppController {
    * ? Logging complete.
    */
   static async importGrids(): Promise<void> {
-    if (get(loadingGames)) {
-      get(showErrorSnackbar)({ message: t("Your games aren't loaded yet") });
-      return;
-    }
+    if (AppController.isLoadingGames()) return;
 
     LogController.log("Prompting user to grids.");
-    const shortcuts = get(steamShortcuts);
-    const idsMapEntries = AppController.getUniqueShortcutNames(shortcuts).map(([ shortcutId, name ]) => [ name, shortcutId ]);
-    const shortcutIdsMap = Object.fromEntries(idsMapEntries);
-
     let succeeded: boolean;
     let iconsToSet: Record<string, string>;
+    let numSkipped: number;
 
     try {
-      [ succeeded, iconsToSet ] = await RustInterop.importGridsFromZip(get(activeUserId).toString(), shortcutIdsMap);
+      // ? Shortcuts might have been added since the app was started.
+      SteamController.setShortcuts(Object.values(await RustInterop.readShortcutsVdf(get(activeUserId).toString())));
+      const idsMapEntries = AppController.getUniqueShortcutNames(get(steamShortcuts)).map(([ shortcutId, name ]) => [ name, shortcutId ]);
+      const shortcutIdsMap = Object.fromEntries(idsMapEntries);
+
+      [ succeeded, iconsToSet, numSkipped ] = await RustInterop.importGridsFromZip(get(activeUserId).toString(), shortcutIdsMap);
     } catch (e: any) {
       get(showErrorSnackbar)({ message: t("Import failed.") });
       LogController.error(`Import failed. ${e}`);
@@ -655,7 +687,7 @@ export class AppController {
         return;
       }
 
-      get(showInfoSnackbar)({ message: t("Import successful") });
+      get(showInfoSnackbar)({ message: numSkipped === 0 ? t("Import successful") : t("Imported, skipped {0} image(s) that are broken or of unknown games", numSkipped) });
       LogController.log("Successfully imported user's grids.");
     } else {
       LogController.log("Import grids cancelled.");
@@ -667,10 +699,7 @@ export class AppController {
    * ? Logging complete.
    */
   static async exportGrids(): Promise<void> {
-    if (get(loadingGames)) {
-      get(showErrorSnackbar)({ message: t("Your games aren't loaded yet") });
-      return;
-    }
+    if (AppController.isLoadingGames()) return;
 
     LogController.log("Prompting user to export.");
     const shortcuts = get(steamShortcuts);
@@ -730,9 +759,11 @@ export class AppController {
 
       if (!SteamController.knowsAllApps) {
         const shouldContinue = await DialogController.ask(
-          t("Your List of Games Might Be Incomplete"),
+          "Your List of Games Might Be Incomplete",
           "WARNING",
-          t("Steam Art Manager could only find games that you have already played. Artwork of all other games will be permanently deleted. Going online with a Steam API key gives you the full list. Do you want to continue?"),
+          SteamController.usedSteamAPI
+            ? t("The list from the Steam API lacks games of your Steam family and free games that you have never played. Artwork of games that aren't listed or installed will be permanently deleted. Do you want to continue?")
+            : t("Steam Art Manager could only find games that you have already played. Artwork of all other games will be permanently deleted. Going online with a Steam API key gives you the full list. Do you want to continue?"),
           t("Yes"),
           t("No")
         );
@@ -747,7 +778,7 @@ export class AppController {
       ...SteamController.knownSteamAppIds,
       ...get(steamGames).map((game) => game.appid.toString()),
       ...get(nonSteamGames).map((game) => game.appid.toString()),
-      ...get(manualSteamGames).map((game) => game.appid.toString()),
+      ...get(savedManualGames).map((game) => game.appid.toString()),
       ...currentShortcuts.map((shortcut) => shortcut.appid.toString()),
     ];
 
@@ -799,12 +830,24 @@ export class AppController {
    * Checks if the app can go online, goes online if so, otherwise notifies the user.
    * ? Logging complete.
    */
-  static tryGoOnline(): void {
+  static async tryGoOnline(): Promise<void> {
     LogController.log("Attempting to go online...");
     if (navigator.onLine) {
       isOnline.set(true);
       get(showInfoSnackbar)({ message: t("Now Online") });
       LogController.log("Attempted succeeded. Now online.");
+
+      // ? The list of games is only complete if it was loaded while being online.
+      if (get(loadingGames) || (get(needsSteamKey) && !get(useCEFInjection))) return;
+
+      const shouldReload = !get(canSave) || await DialogController.ask(
+        "Now Online",
+        "WARNING",
+        `${t("Would you like to reload your games to get the full list?")} ${t("Your unsaved changes will be lost.")}`,
+        t("Yes"),
+        t("No")
+      );
+      if (shouldReload) await AppController.reloadSteamGames();
     } else {
       get(showErrorSnackbar)({ message: t("Can't go online.") });
       LogController.log("Attempt failed. Continuing in offline mode.");
@@ -827,7 +870,7 @@ export class AppController {
   static async promptOffline(): Promise<boolean> {
     LogController.log("Notifying user that they are offline...");
     return await DialogController.ask(
-      t("No Internet Connection"),
+      "No Internet Connection",
       "WARNING",
       t("You are offline. Steam Art Manager won't work properly/fully. Do you want to continue?"),
       t("Yes"),
@@ -847,7 +890,7 @@ export class AppController {
 
     if (userId !== oldUserId) {
       const shouldContinue = await DialogController.ask(
-        t("Confirm user change"),
+        "Confirm user change",
         "WARNING",
         t("Switching users will discard your changes, are you sure you want to continue?"),
         t("Yes"),
@@ -874,7 +917,7 @@ export class AppController {
           steamKey.set("");
           needsSteamKey.set(true);
           await DialogController.message(
-            t("Missing Steam API Key"),
+            "Missing Steam API Key",
             "INFO",
             t("No Steam Key found for this user. Consider adding one in settings."),
             t("Close")

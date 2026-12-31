@@ -138,8 +138,8 @@ export class RustInterop {
    * @param nameIdMap A map of shortcut names to their id.
    * @returns A promise resolving to a tuple of (success, map of shortcut icons that need to be written).
    */
-  static async importGridsFromZip(activeUserId: string, nameIdMap: Record<string, string>): Promise<[boolean, Record<string, string>]> {
-    const res = await invoke<[boolean, Record<string, string>]>("import_grids_from_zip", {
+  static async importGridsFromZip(activeUserId: string, nameIdMap: Record<string, string>): Promise<[boolean, Record<string, string>, number]> {
+    const res = await invoke<[boolean, Record<string, string>, number]>("import_grids_from_zip", {
       steamPath: RustInterop.steamPath,
       steamActiveUserId: activeUserId,
       nameIdMap: nameIdMap,
