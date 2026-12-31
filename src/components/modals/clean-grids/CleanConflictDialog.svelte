@@ -16,7 +16,7 @@
   import Lazy from "svelte-lazy";
 
   let open = $state(true);
-  let conflictNumber: number = $state(1);
+  let conflictNumber: number = $state(0);
   let conflict: CleanConflict | null | undefined = $state();
   let conflictGridType = $derived(conflict ? conflict.gridType : "");
   let fileAPath = $derived(conflict ? convertFileSrc(conflict.fileAPath) : "");
