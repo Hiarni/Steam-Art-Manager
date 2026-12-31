@@ -160,6 +160,8 @@
     50,
   );
 
+  let knownNames: Record<string, string> = { ...$customGameNames };
+
   onMount(() => {
     steamGridSearchCacheUnsub = steamGridSearchCache.subscribe(
       (searchCache) => {
@@ -168,18 +170,25 @@
     );
 
     manualGamesUnsub = manualSteamGames.subscribe((games) => {
-      if (
-        $selectedGameAppId !== "" &&
-        !games.find((game) => game.appid.toString() === $selectedGameAppId)
-      )
-        resetGridStores();
+      // ? Only matters if the selected game is a manual one that was removed.
+      const isKnown = [...games, ...$steamGames, ...$nonSteamGames].some(
+        (game) => game.appid.toString() === $selectedGameAppId,
+      );
+      if ($selectedGameAppId !== "" && !isKnown) resetGridStores();
     });
 
     customGameNamesUnsub = customGameNames.subscribe(async (customNames) => {
-      hasCustomName = !customNames[$selectedGameAppId];
-      delete $steamGridSearchCache[$selectedGameAppId];
-      availableSteamGridGames = [{ label: "None", data: "None" }];
-      $selectedSteamGridGameId = "None";
+      const changedIds = Object.keys({ ...knownNames, ...customNames }).filter(
+        (appid) => knownNames[appid] !== customNames[appid],
+      );
+      knownNames = { ...customNames };
+
+      for (const appid of changedIds) delete $steamGridSearchCache[appid];
+
+      if (changedIds.includes($selectedGameAppId)) {
+        availableSteamGridGames = [{ label: "None", data: "None" }];
+        $selectedSteamGridGameId = "None";
+      }
     });
 
     selectedAppIdUnsub = selectedGameAppId.subscribe(() => {

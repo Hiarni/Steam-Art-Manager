@@ -44,7 +44,7 @@
 
   let hasCustomArt = $derived(
     $currentPlatform === Platforms.STEAM && $unfilteredLibraryCache[game.appid]
-      ? $appLibraryCache[game.appid][$gridType] !==
+      ? $appLibraryCache[game.appid]?.[$gridType] !==
           $unfilteredLibraryCache[game.appid][$gridType]
       : false,
   );
@@ -111,35 +111,18 @@
     libraryCache: { [appid: string]: LibraryCacheEntry },
     type: GridTypes,
   ): void {
-    if (libraryCache[game.appid]) {
-      const filteredCache = libraryCache[game.appid.toString()][type];
+    const grids = libraryCache[game.appid];
+    const originalGrids = $unfilteredLibraryCache[game.appid];
 
-      if (!filteredCache) {
-        showImage = false;
-        return;
-      }
+    // ? "REMOVE" means that the original will be used.
+    const icon = grids?.Icon === "REMOVE" ? originalGrids?.Icon : grids?.Icon;
+    const image =
+      grids?.[type] === "REMOVE" ? originalGrids?.[type] : grids?.[type];
 
-      showImage = true;
-      const unfiltered = $unfilteredLibraryCache[game.appid.toString()];
-      const unfilteredCache = unfiltered ? unfiltered[type] : null;
-      const unfilteredCacheIcon = unfiltered ? unfiltered.Icon : null;
-      const filteredCacheIcon = libraryCache[game.appid.toString()].Icon;
-
-      if (filteredCache === "REMOVE") {
-        imagePath = unfilteredCache ? convertFileSrc(unfilteredCache) : "";
-        iconPath = unfilteredCacheIcon
-          ? convertFileSrc(unfilteredCacheIcon)
-          : "";
-      } else {
-        imagePath = convertFileSrc(filteredCache);
-        iconPath = filteredCacheIcon ? convertFileSrc(filteredCacheIcon) : "";
-      }
-
-      showIcon = !!libraryCache[game.appid].Icon;
-    } else {
-      imagePath = "";
-      iconPath = "";
-    }
+    iconPath = icon ? convertFileSrc(icon) : "";
+    showIcon = !!icon;
+    imagePath = image ? convertFileSrc(image) : "";
+    showImage = !!image;
   }
 
   onMount(() => {

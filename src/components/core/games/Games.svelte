@@ -366,7 +366,7 @@
 
     if (onlyShowMissingGames) {
       selectedGames = selectedGames.filter((game) => {
-        return !$appLibraryCache[game.appid][currentGridType];
+        return !$appLibraryCache[game.appid]?.[currentGridType];
       });
     }
 
@@ -395,7 +395,8 @@
    * @param query The search query.
    */
   function onSearchChange(query: string): void {
-    searchQuery = query.toLowerCase();
+    // ? Ids of collections are case sensitive, the text search ignores the case on its own.
+    searchQuery = query;
     games = restrictGames({});
   }
 

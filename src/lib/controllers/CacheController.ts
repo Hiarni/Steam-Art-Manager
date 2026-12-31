@@ -197,7 +197,9 @@ export class CacheController {
 
     selectedGrids[appId] = selectedGrids[appId] ?? {}
     selectedGrids[appId][type] = selectedGrids[appId][type] ?? []
-    selectedGrids[appId][type].push(structuredClone(image));
+    if (!selectedGrids[appId][type].some((grid) => grid.id === image.id)) {
+      selectedGrids[appId][type].push(structuredClone(image));
+    }
 
     userSelectedGrids.set({ ...selectedGrids });
   }

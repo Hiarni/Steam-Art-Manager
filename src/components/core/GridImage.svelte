@@ -21,7 +21,8 @@
     isVideo = false,
   }: Props = $props();
 
-  let showWarning = $state(false);
+  let failedPath = $state("");
+  let showWarning = $derived(failedPath !== "" && failedPath === imagePath);
 
   let gridDimensions = $derived(GRID_DIMENSIONS[$gridImageSize]);
 
@@ -66,7 +67,7 @@
           alt={altText}
           style="max-width: {imageWidth}rem; max-height: {imageHeight}rem; width: auto; height: auto;"
           draggable="false"
-          onerror={() => (showWarning = true)}
+          onerror={() => (failedPath = imagePath)}
         />
       {/if}
     </Lazy>

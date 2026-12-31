@@ -16,7 +16,7 @@
   } from "@stores/AppState";
   import { GridTypes, type SGDBImage } from "@types";
   import { GRID_DIMENSIONS } from "@utils";
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { writable } from "svelte/store";
   import Grid from "./Grid.svelte";
 
@@ -31,9 +31,17 @@
   const currentPage = writable<number>(0);
   let grids: SGDBImage[] = $state([]);
 
-  let selectedGameGrids = $derived(
-    $userSelectedGrids?.[$selectedGameAppId]?.[$gridType] ?? [],
-  );
+  // ? Older versions could save the same grid multiple times.
+  let selectedGameGrids = $derived([
+    ...new Map(
+      ($userSelectedGrids?.[$selectedGameAppId]?.[$gridType] ?? []).map(
+        (grid) => [grid.id, grid],
+      ),
+    ).values(),
+  ]);
+
+  let latestRequest = 0;
+  let isDestroyed = false;
 
   let gridDimensions = $derived(GRID_DIMENSIONS[$gridImageSize]);
 
@@ -50,6 +58,8 @@
    * Handles loading new grids when the user scrolls to the bottom.
    */
   function fetchGrids(gameId: string, page: number, filters: DBFilters) {
+    const currentRequest = ++latestRequest;
+
     if (gameId !== "None") {
       isLoading = true;
       CacheController.fetchGrids(
@@ -60,6 +70,9 @@
         page,
         filters,
       ).then((unfilteredGrids) => {
+        // ? Responses can arrive in a different order.
+        if (currentRequest !== latestRequest) return;
+
         totalGrids = unfilteredGrids.total;
         grids = unfilteredGrids.images;
         isLoading = false;
@@ -73,6 +86,8 @@
 
   onMount(() => {
     if ($selectedSteamGridGameId === "None") {
+      const appId = $selectedGameAppId;
+
       CacheController.chooseSteamGridGameId(
         $selectedGameAppId,
         $selectedGameName,
@@ -80,9 +95,17 @@
         true,
         hasCustomName,
       ).then((sgdbGameId) => {
+        if (isDestroyed || appId !== $selectedGameAppId) return;
+
         $selectedSteamGridGameId = sgdbGameId;
+        if (sgdbGameId === "None") isLoading = false;
       });
     }
+  });
+
+  onDestroy(() => {
+    isDestroyed = true;
+    latestRequest++;
   });
 </script>
 
