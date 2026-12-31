@@ -42,7 +42,6 @@ export class AppController {
     duration: 100,
     theme: "sarm",
     arrow: true,
-    allowHTML: true,
     appendTo: "parent"
   });
 
@@ -409,40 +408,6 @@ export class AppController {
     delete customNames[appId];
     customGameNames.set(customNames);
     LogController.log(`Cleared custom name for ${appId}`);
-  }
-
-  /**
-   * Clears all custom grids.
-   */
-  static clearAllGrids(): void {
-    const sGames = get(steamGames);
-    const manualSGames = get(manualSteamGames);
-    const nonSGames = get(steamShortcuts);
-    const games = [ ...sGames, ...manualSGames, ...nonSGames ];
-
-    const appCache = get(appLibraryCache);
-    const shortcuts = get(steamShortcuts);
-
-    for (const game of games) {
-      const shortcutToEdit = shortcuts.find((shortcut) => shortcut.appid === game.appid);
-      if (shortcutToEdit) shortcutToEdit.icon = "";
-  
-      appCache[game.appid] = {
-        "Capsule": "REMOVE",
-        "Wide Capsule": "REMOVE",
-        "Hero": "REMOVE",
-        "Logo": "REMOVE",
-        "Icon": "REMOVE"
-      };
-    }
-    
-    steamShortcuts.set(structuredClone(shortcuts));
-    appLibraryCache.set(structuredClone(appCache));
-
-    get(showInfoSnackbar)({ message: "Cleared all grids" });
-    LogController.log("Cleared all grids.");
-    
-    canSave.set(true);
   }
 
   /**

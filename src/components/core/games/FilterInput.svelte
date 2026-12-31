@@ -22,7 +22,7 @@
   function overwriteCtrlF(e: Event): void {
     if ((e as KeyboardEvent).ctrlKey && (e as KeyboardEvent).key === "f") {
       e.preventDefault();
-      searchComponent!.setSearchFocus();
+      searchComponent?.setSearchFocus();
     }
   }
 
@@ -69,12 +69,15 @@
 <svelte:window on:keydown={overwriteCtrlF} />
 
 {#if $filterGridsBy === FilterMethods.NAME || $filterGridsBy === FilterMethods.APP_ID || $filterGridsBy === ExperimentalFilterMethods.STEAM_REVIEW_SCORE}
-  <SearchBar
-    label="Search Library"
-    {onChange}
-    interval={800}
-    bind:this={searchComponent}
-  />
+  <!-- The query is reset when the filter changes, so the text has to go too. -->
+  {#key $filterGridsBy}
+    <SearchBar
+      label="Search Library"
+      {onChange}
+      interval={800}
+      bind:this={searchComponent}
+    />
+  {/key}
 {:else if $filterGridsBy === ExperimentalFilterMethods.COLLECTIONS}
   <DropDown
     options={collectionOptions}

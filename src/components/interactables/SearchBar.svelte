@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LoadingSpinner } from "@layout";
+  import { onDestroy } from "svelte";
 
   export const setSearchFocus = () => {
     searchInput?.focus();
@@ -60,6 +61,10 @@
   function onChangeWrapper(): void {
     if (!updateOnInput) handleSearch();
   }
+
+  onDestroy(() => {
+    if (timeout) clearTimeout(timeout);
+  });
 </script>
 
 <div

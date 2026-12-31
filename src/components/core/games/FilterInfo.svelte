@@ -51,7 +51,7 @@
     return (
       collectionOptions[appid]
         ?.filter((category) => category && category !== "")
-        .join("<br/>") ?? "None"
+        .join("\n") ?? "None"
     );
   }
 
@@ -63,7 +63,7 @@
             STEAM_FEATURES_ID_MAP[category.toString()]?.display_name ?? "",
         )
         .filter((category) => category && category !== "")
-        .join("<br/>") ?? "None"
+        .join("\n") ?? "None"
     );
   }
 
@@ -72,7 +72,7 @@
       tags
         ?.map((tag) => $steamClientFilterData?.tags[tag] ?? "")
         .filter((category) => category && category !== "")
-        .join("<br/>") ?? "None"
+        .join("\n") ?? "None"
     );
   }
 
