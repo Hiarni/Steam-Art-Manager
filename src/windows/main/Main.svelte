@@ -76,11 +76,7 @@
       });
     });
 
-    let i = 0;
-
-    while (!$isOnline && i < 4) {
-      if (navigator.onLine) $isOnline = true;
-    }
+    $isOnline = navigator.onLine;
 
     (async () => {
       await AppController.setup();
