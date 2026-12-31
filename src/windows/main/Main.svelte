@@ -46,18 +46,24 @@
     }
   }
 
+  let isAskingToClose = false;
+
   /**
    * Function to run when the user attempts to close the main window.
    */
   async function onCloseListener(): Promise<void> {
+    if (isAskingToClose) return;
+
     if ($canSave) {
+      isAskingToClose = true;
       const shouldQuit = await DialogController.ask(
-        t("Unsaved Changes!"),
+        "Unsaved Changes!",
         "WARNING",
         t("You have unsaved changes! Quitting will cause you to loose them"),
         t("Confirm"),
         t("Cancel"),
       );
+      isAskingToClose = false;
       if (shouldQuit) {
         const success = await exit(0);
         LogController.log(`Program exited: ${success}`);
