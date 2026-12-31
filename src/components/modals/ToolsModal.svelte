@@ -74,6 +74,8 @@
    * Opens Batch Apply if grids can be loaded.
    */
   function onBatchApplyClick(): void {
+    if (AppController.isLoadingGames()) return;
+
     if (!$isOnline || !navigator.onLine) {
       $showErrorSnackbar({ message: t("Batch Apply needs an internet connection.") });
     } else if ($needsSGDBAPIKey) {

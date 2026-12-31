@@ -90,6 +90,7 @@ export class AppController {
   private static async loadGames(): Promise<void> {
     const currentLoad = ++AppController.latestLoad;
     loadingGames.set(true);
+    markImagesChanged();
 
     try {
       await SteamController.getUserApps();
@@ -383,6 +384,8 @@ export class AppController {
    * @param appId The id of the app to clear art for.
    */
   static clearCustomArtForGame(appId: string): void {
+    if (AppController.isLoadingGames()) return;
+
     const appCache = get(appLibraryCache);
     const shortcuts = get(steamShortcuts);
     const shortcut = shortcuts.find((shortcut) => shortcut.appid.toString() === appId);
@@ -526,6 +529,8 @@ export class AppController {
    * @param appid The id of the app to clear the logo position of.
    */
   static clearLogoPosition(appid: string): void {
+    if (AppController.isLoadingGames()) return;
+
     const logoPositionCache = get(steamLogoPositions);
     logoPositionCache[appid].logoPosition.pinnedPosition = "REMOVE";
     steamLogoPositions.set(structuredClone(logoPositionCache));
@@ -544,6 +549,8 @@ export class AppController {
    * ? Logging complete.
    */
   static setLogoPosition(appId: string, pinPosition: LogoPinPositions, heightPct: number, widthPct: number): void {
+    if (AppController.isLoadingGames()) return;
+
     const logoPositions = get(steamLogoPositions);
 
     const currentPos = logoPositions[appId];
@@ -620,7 +627,7 @@ export class AppController {
   /**
    * Checks if the games are being loaded, notifies the user if so. Changes would be overwritten.
    */
-  private static isLoadingGames(): boolean {
+  static isLoadingGames(): boolean {
     if (!get(loadingGames)) return false;
 
     get(showErrorSnackbar)({ message: t("Your games aren't loaded yet") });
