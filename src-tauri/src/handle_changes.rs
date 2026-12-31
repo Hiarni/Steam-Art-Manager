@@ -1,7 +1,12 @@
-use std::{collections::HashMap, fs, path::PathBuf};
+use std::{
+    collections::HashMap,
+    ffi::OsString,
+    fs, io,
+    path::{Path, PathBuf},
+};
 
-use new_vdf_parser::shortcuts_vdf_parser::write_shortcuts_vdf;
-use serde_json::{Map, Value};
+use new_vdf_parser::shortcuts_vdf_parser::{open_shortcuts_vdf, write_shortcuts_vdf};
+use serde_json::{Map, Value, json};
 
 use crate::steam::local_files::file_paths;
 use serde;
@@ -10,6 +15,8 @@ use tauri::{self, AppHandle};
 use crate::logger;
 
 type GridImageCache = HashMap<String, HashMap<String, String>>;
+
+const REMOVE: &str = "REMOVE";
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone)]
 #[allow(non_snake_case)]
@@ -21,147 +28,297 @@ struct ChangedPath {
     sourcePath: String,
 }
 
-/// Checks if an appid belongs to a shortcut
-fn is_appid_shortcut(appid: &str, shortcut_icons: &Map<String, Value>) -> bool {
-    return shortcut_icons.contains_key(appid);
+/// Formats an error for the frontend.
+fn error_response(message: &str) -> String {
+    return json!({ "error": message }).to_string();
 }
 
-/// Gets a grid's file name based on its type.
-fn get_grid_filename(
-    app_handle: &AppHandle,
-    appid: &str,
-    grid_type: &str,
-    image_type: &str,
-) -> String {
-    match grid_type {
-        "Capsule" => return format!("{}p{}", appid, image_type),
-        "Wide Capsule" => return format!("{}{}", appid, image_type),
-        "Hero" => return format!("{}_hero{}", appid, image_type),
-        "Logo" => return format!("{}_logo{}", appid, image_type),
-        "Icon" => return format!("{}_icon.jpg", appid),
-        _ => {
-            logger::log_core(
-                app_handle,
-                format!("Unexpected grid type {}", grid_type).as_str(),
-                2,
-            );
-            panic!("Unexpected grid type {}", grid_type);
-        }
+/// Converts a path to a form that can be compared as text.
+fn comparable_path(path: &str) -> String {
+    let normalized = path.replace("\\", "/");
+
+    if cfg!(target_os = "windows") {
+        return normalized.to_lowercase();
+    }
+
+    return normalized;
+}
+
+/// Checks if a file is located in the provided directory.
+fn is_in_dir(path: &str, dir: &Path) -> bool {
+    let dir_str = comparable_path(&dir.to_string_lossy());
+    return comparable_path(path).starts_with(&format!("{}/", dir_str.trim_end_matches('/')));
+}
+
+/// Appends a suffix to the file name of a path.
+fn with_suffix(path: &str, suffix: &str) -> PathBuf {
+    let mut name = OsString::from(path);
+    name.push(suffix);
+    return PathBuf::from(name);
+}
+
+/// Path of the copy of an original Steam icon that was replaced.
+fn original_backup_path(path: &str) -> PathBuf {
+    return with_suffix(path, ".sarm-original");
+}
+
+/// Removes a file, a missing file counts as removed.
+fn remove_if_exists(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+        _ => return Ok(()),
     }
 }
 
-/// Adjusts the path of a grid based on its type.
-fn adjust_path(app_handle: &AppHandle, appid: &str, path: &str, grid_type: &str) -> String {
-    let format_start_index = path
-        .rfind(".")
-        .expect("Path should have had a file extension.");
-    let image_type = &path[format_start_index..];
-    return get_grid_filename(app_handle, appid, grid_type, image_type);
+/// Gets a grid's file name based on its type.
+fn get_grid_filename(appid: &str, grid_type: &str, source_path: &str) -> Result<String, String> {
+    let extension = Path::new(source_path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .ok_or(format!("{} has no file extension", source_path))?;
+    // ? Steam only picks up webp files if they are named jpg.
+    let extension = if extension == "webp" {
+        "jpg"
+    } else {
+        extension
+    };
+
+    match grid_type {
+        "Capsule" => return Ok(format!("{}p.{}", appid, extension)),
+        "Wide Capsule" => return Ok(format!("{}.{}", appid, extension)),
+        "Hero" => return Ok(format!("{}_hero.{}", appid, extension)),
+        "Logo" => return Ok(format!("{}_logo.{}", appid, extension)),
+        "Icon" => return Ok(format!("{}_icon.jpg", appid)),
+        _ => return Err(format!("Unexpected grid type {}", grid_type)),
+    }
 }
 
 /// Filters the grid paths based on which have change.
 fn filter_paths(
-    app_handle: &AppHandle,
-    steam_path: String,
-    steam_active_user_id: String,
+    grids_dir: &Path,
     current_paths: &GridImageCache,
     original_paths: &GridImageCache,
     shortcut_icons: &Map<String, Value>,
-) -> Vec<ChangedPath> {
-    let grids_dir = PathBuf::from(file_paths::get_grids_directory(
-        app_handle,
-        steam_path.to_owned(),
-        steam_active_user_id,
-    ));
+) -> Result<Vec<ChangedPath>, String> {
     let mut res: Vec<ChangedPath> = Vec::new();
 
-    for (appid, grids_map) in current_paths.into_iter() {
-        for (grid_type, source_path) in grids_map.into_iter() {
-            let mut grid_path: &String = &String::from("");
+    for (appid, grids_map) in current_paths {
+        for (grid_type, source_path) in grids_map {
+            let old_path = original_paths
+                .get(appid)
+                .and_then(|grids| grids.get(grid_type))
+                .map(String::as_str)
+                .unwrap_or("");
 
-            if original_paths.get(appid.as_str()).is_some()
-                && original_paths
-                    .get(appid.as_str())
-                    .unwrap()
-                    .get(grid_type.as_str())
-                    .is_some()
-            {
-                grid_path = original_paths
-                    .get(appid.as_str())
-                    .unwrap()
-                    .get(grid_type.as_str())
-                    .unwrap();
+            if comparable_path(source_path) == comparable_path(old_path) {
+                continue;
             }
 
-            let grid_path_owned = grid_path.to_owned();
-            let source_path_owned = source_path.to_owned();
-
-            if source_path_owned != grid_path_owned {
-                let target_path;
-
-                if source_path != "REMOVE" {
-                    let adjusted_path = adjust_path(
-                        app_handle,
-                        appid.as_str(),
-                        source_path_owned.as_str(),
-                        grid_type.as_str(),
-                    )
-                    .replace("\\", "/");
-                    if grid_type == "Icon" && !is_appid_shortcut(&appid, shortcut_icons) {
-                        target_path = String::from(grid_path).replace("\\", "/");
-                    } else {
-                        target_path = String::from(grids_dir.join(adjusted_path).to_str().unwrap())
-                            .replace("\\", "/");
-                    }
+            let target_path = if source_path == REMOVE {
+                REMOVE.to_owned()
+            } else if grid_type == "Icon" && !shortcut_icons.contains_key(appid) {
+                // ? Icons of Steam games can only replace the one in the library cache.
+                if old_path.is_empty() {
+                    REMOVE.to_owned()
                 } else {
-                    target_path = String::from("REMOVE");
+                    old_path.replace("\\", "/")
                 }
+            } else {
+                grids_dir
+                    .join(get_grid_filename(appid, grid_type, source_path)?)
+                    .to_string_lossy()
+                    .replace("\\", "/")
+            };
 
-                let mut changed_path = ChangedPath {
-                    appId: appid.to_owned(),
-                    gridType: grid_type.to_owned(),
-                    oldPath: grid_path_owned.replace("\\", "/"),
-                    targetPath: target_path.to_owned(),
-                    sourcePath: source_path_owned.replace("\\", "/"),
-                };
-
-                if changed_path.targetPath.ends_with(".webp") {
-                    let target: String = changed_path.targetPath;
-                    let mut jpg_target: String = target[..target.len() - 5].to_owned();
-                    jpg_target.push_str(".jpg");
-
-                    changed_path.targetPath = String::from(jpg_target.to_owned());
-                }
-
-                res.push(changed_path);
-            }
+            res.push(ChangedPath {
+                appId: appid.to_owned(),
+                gridType: grid_type.to_owned(),
+                oldPath: old_path.replace("\\", "/"),
+                targetPath: target_path,
+                sourcePath: source_path.replace("\\", "/"),
+            });
         }
     }
 
-    return res;
+    return Ok(res);
 }
 
-/// Checks for shortcut grid changes.
-fn check_for_shortcut_changes(
-    shortcut_icons: &Map<String, Value>,
-    original_shortcut_icons: &Map<String, Value>,
-) -> bool {
-    for (shortcut_id, icon) in shortcut_icons.to_owned().into_iter() {
-        let icon: &str = icon
-            .as_str()
-            .expect("Should have been able to convert icon to &str.");
-        let original_icon: &str = original_shortcut_icons
-            .get(&shortcut_id)
-            .expect("Original shortcut should have had an icon.")
-            .as_str()
-            .expect("Should have been able to convert original icon to &str.");
+/// Copies all new images next to their targets, without touching any existing image.
+fn stage_images(changed_paths: &[ChangedPath]) -> Result<Vec<(PathBuf, &ChangedPath)>, String> {
+    let mut staged: Vec<(PathBuf, &ChangedPath)> = Vec::new();
 
-        if icon != original_icon {
-            return true;
+    for changed_path in changed_paths {
+        let (source, target) = (&changed_path.sourcePath, &changed_path.targetPath);
+
+        if target == REMOVE || comparable_path(source) == comparable_path(target) {
+            continue;
+        }
+
+        let temp_path = with_suffix(target, ".sarm-tmp");
+        let copy_res = match Path::new(target).parent() {
+            Some(parent) => fs::create_dir_all(parent).and_then(|_| fs::copy(source, &temp_path)),
+            None => Err(io::ErrorKind::InvalidInput.into()),
+        };
+        staged.push((temp_path, changed_path));
+
+        let error = match copy_res {
+            Ok(0) => "file is empty".to_owned(),
+            Ok(_) => continue,
+            Err(err) => err.to_string(),
+        };
+
+        for (temp_path, _) in &staged {
+            let _ = fs::remove_file(temp_path);
+        }
+
+        return Err(format!("Failed to copy {} to {}: {}", source, target, error));
+    }
+
+    return Ok(staged);
+}
+
+/// Applies the image changes. An existing image is only removed once its replacement is in place.
+fn apply_image_changes(changed_paths: &[ChangedPath], grids_dir: &Path) -> Result<(), String> {
+    let mut errors: Vec<String> = Vec::new();
+    let mut failed_targets: Vec<&str> = Vec::new();
+
+    for (temp_path, changed_path) in stage_images(changed_paths)? {
+        let target = &changed_path.targetPath;
+        let backup_path = original_backup_path(target);
+
+        let backup_res = if is_in_dir(target, grids_dir)
+            || backup_path.exists()
+            || !Path::new(target).exists()
+        {
+            Ok(0)
+        } else {
+            fs::copy(target, &backup_path)
+        };
+
+        if let Err(err) = backup_res.and_then(|_| fs::rename(&temp_path, target)) {
+            let _ = fs::remove_file(&temp_path);
+            errors.push(format!("Failed to replace {}: {}", target, err));
+            failed_targets.push(target);
         }
     }
 
-    return false;
+    let targets: Vec<String> = changed_paths
+        .iter()
+        .map(|changed_path| comparable_path(&changed_path.targetPath))
+        .collect();
+
+    for changed_path in changed_paths {
+        let old_path = &changed_path.oldPath;
+
+        if targets.contains(&comparable_path(old_path))
+            || failed_targets.contains(&changed_path.targetPath.as_str())
+        {
+            continue;
+        }
+
+        let backup_path = original_backup_path(old_path);
+        let remove_res = if is_in_dir(old_path, grids_dir) {
+            remove_if_exists(Path::new(old_path))
+        } else if changed_path.sourcePath == REMOVE && !old_path.is_empty() && backup_path.exists()
+        {
+            fs::rename(&backup_path, old_path)
+        } else {
+            Ok(())
+        };
+
+        if let Err(err) = remove_res {
+            errors.push(format!("Failed to remove {}: {}", old_path, err));
+        }
+    }
+
+    if errors.is_empty() {
+        return Ok(());
+    }
+
+    return Err(errors.join("; "));
+}
+
+/// Writes or removes the logo position configs.
+fn apply_logo_positions(
+    logo_positions: &Map<String, Value>,
+    grids_dir: &Path,
+) -> Result<(), String> {
+    for (appid, logo_position) in logo_positions {
+        let config_path: PathBuf = grids_dir.join(format!("{}.json", appid));
+
+        let res = match logo_position.as_str() {
+            Some(REMOVE) => remove_if_exists(&config_path),
+            Some(contents) => fs::write(&config_path, contents),
+            None => Err(io::ErrorKind::InvalidData.into()),
+        };
+
+        res.map_err(|err| format!("Failed to save logo position of {}: {}", appid, err))?;
+    }
+
+    return Ok(());
+}
+
+/// Gets the new icon of every shortcut whose icon was changed.
+fn get_changed_shortcut_icons(
+    changed_paths: &[ChangedPath],
+    shortcut_icons: &Map<String, Value>,
+    original_shortcut_icons: &Map<String, Value>,
+) -> HashMap<String, String> {
+    let mut changed_icons: HashMap<String, String> = HashMap::new();
+
+    for (appid, icon) in shortcut_icons {
+        let icon = icon.as_str().unwrap_or("");
+        let original_icon = original_shortcut_icons.get(appid).and_then(Value::as_str);
+
+        if icon != original_icon.unwrap_or("") {
+            changed_icons.insert(appid.to_owned(), icon.to_owned());
+        }
+    }
+
+    // ? The grid folder's copy wins, the source might get deleted later on.
+    for changed_path in changed_paths {
+        if changed_path.gridType == "Icon" && shortcut_icons.contains_key(&changed_path.appId) {
+            let icon = if changed_path.targetPath == REMOVE {
+                ""
+            } else {
+                changed_path.targetPath.as_str()
+            };
+            changed_icons.insert(changed_path.appId.to_owned(), icon.to_owned());
+        }
+    }
+
+    return changed_icons;
+}
+
+/// Sets the icons in the shortcuts.vdf. Reads the current file first, since Steam might have changed it in the meantime.
+fn update_shortcut_icons(
+    shortcuts_path: &Path,
+    changed_icons: &HashMap<String, String>,
+) -> Result<(), String> {
+    if !shortcuts_path.exists() {
+        return Ok(());
+    }
+
+    let mut shortcuts = open_shortcuts_vdf(shortcuts_path);
+    let shortcuts_map = shortcuts
+        .as_object_mut()
+        .ok_or("shortcuts.vdf has an unexpected format")?;
+
+    for (_, shortcut) in shortcuts_map.iter_mut() {
+        let Some(shortcut_map) = shortcut.as_object_mut() else {
+            continue;
+        };
+        let appid = shortcut_map
+            .get("appid")
+            .and_then(Value::as_u64)
+            .map(|appid| appid.to_string());
+
+        if let Some(icon) = appid.and_then(|appid| changed_icons.get(&appid)) {
+            shortcut_map.insert("icon".to_owned(), Value::String(icon.to_owned()));
+        }
+    }
+
+    return write_shortcuts_vdf(shortcuts_path, &json!({ "shortcuts": shortcuts }));
 }
 
 #[tauri::command]
@@ -172,7 +329,6 @@ pub async fn save_changes(
     steam_active_user_id: String,
     current_art: String,
     original_art: String,
-    shortcuts_str: String,
     shortcut_icons: Map<String, Value>,
     original_shortcut_icons: Map<String, Value>,
     changed_logo_positions: Map<String, Value>,
@@ -180,233 +336,294 @@ pub async fn save_changes(
     let current_art_dict: GridImageCache = serde_json::from_str(current_art.as_str()).unwrap();
     let original_art_dict: GridImageCache = serde_json::from_str(original_art.as_str()).unwrap();
 
-    logger::log_core(
-        &app_handle,
-        "Converting current path entries to grid paths...",
-        0,
-    );
-    let paths_to_set: Vec<ChangedPath> = filter_paths(
-        &app_handle,
-        steam_path.to_owned(),
-        steam_active_user_id.clone(),
-        &current_art_dict,
-        &original_art_dict,
-        &shortcut_icons,
-    );
-    let paths_id_map: HashMap<String, ChangedPath> = paths_to_set
-        .clone()
-        .iter()
-        .map(|entry| {
-            (
-                format!("{}_{}", entry.appId.to_owned(), entry.gridType.to_owned()).to_string(),
-                entry.to_owned(),
-            )
-        })
-        .collect();
-    logger::log_core(
-        &app_handle,
-        "Current path entries converted to grid paths.",
-        0,
-    );
-
-    for changed_path in (&paths_to_set).into_iter() {
-        let source = changed_path.sourcePath.to_owned();
-        let target = changed_path.targetPath.to_owned();
-
-        if target == String::from("REMOVE") {
-            if changed_path.oldPath.contains("grid") {
-                let remove_res = fs::remove_file(changed_path.oldPath.to_owned());
-                if remove_res.is_err() {
-                    let err = remove_res.err().unwrap();
-                    return format!("{{ \"error\": \"{}\"}}", err.to_string());
-                }
-
-                logger::log_core(
-                    &app_handle,
-                    format!("Removed grid {}.", changed_path.oldPath.to_owned()).as_str(),
-                    0,
-                );
-            }
-        } else {
-            if changed_path.oldPath.contains("grid") {
-                let remove_res = fs::remove_file(changed_path.oldPath.to_owned());
-                if remove_res.is_err() {
-                    let err = remove_res.err().unwrap();
-                    return format!("{{ \"error\": \"{}\"}}", err.to_string());
-                }
-            }
-
-            let dir_path = PathBuf::from(&target);
-            let parent_dir = dir_path.parent().expect("Path should have parent.");
-            let dir_res = fs::create_dir_all(parent_dir);
-            if dir_res.is_err() {
-                let err = dir_res.err().unwrap();
-                return format!("{{ \"error\": \"{}\"}}", err.to_string());
-            }
-
-            let _ = fs::File::create(target.clone());
-
-            let copy_res = fs::copy(source.clone(), target.clone());
-
-            if copy_res.is_err() {
-                logger::log_core(
-                    &app_handle,
-                    format!("Failed to copy {} to {}.", source, target).as_str(),
-                    2,
-                );
-                let err = copy_res.err().unwrap();
-                return format!("{{ \"error\": \"{}\"}}", err.to_string());
-            }
-
-            logger::log_core(
-                &app_handle,
-                format!("Copied {} to {}.", source, target).as_str(),
-                0,
-            );
-        }
-    }
-
-    let grids_directory: PathBuf = PathBuf::from(file_paths::get_grids_directory(
+    let grids_dir: PathBuf = PathBuf::from(file_paths::get_grids_directory(
         &app_handle,
         steam_path.to_owned(),
         steam_active_user_id.clone(),
     ));
-    for (appid, steam_logo_str_val) in changed_logo_positions.into_iter() {
-        let steam_logo_str: &str = steam_logo_str_val
-            .as_str()
-            .expect("Should have been able to convert steamLogo pos into str.");
-        let logo_config_path: PathBuf = grids_directory.join(format!("{}.json", appid));
-
-        if steam_logo_str == "REMOVE" {
-            let remove_res = fs::remove_file(logo_config_path);
-            if remove_res.is_err() {
-                let err = remove_res.err().unwrap();
-                return format!("{{ \"error\": \"{}\"}}", err.to_string());
-            }
-
-            logger::log_core(
-                &app_handle,
-                format!("Removed logo position config for {}.", appid).as_str(),
-                0,
-            );
-        } else {
-            let write_res = fs::write(&logo_config_path, steam_logo_str);
-            if write_res.is_err() {
-                logger::log_core(
-                    &app_handle,
-                    format!("Failed to write logo pos to config for {}.", appid).as_str(),
-                    2,
-                );
-                let err = write_res.err().unwrap();
-                return format!("{{ \"error\": \"{}\"}}", err.to_string());
-            }
-
-            logger::log_core(
-                &app_handle,
-                format!("Wrote logo pos to config for {}.", appid).as_str(),
-                0,
-            );
-        }
-    }
-
-    let should_change_shortcuts: bool =
-        check_for_shortcut_changes(&shortcut_icons, &original_shortcut_icons);
-
-    if should_change_shortcuts {
-        logger::log_core(
-            &app_handle,
-            "Changes to shortcuts detected. Writing shortcuts.vdf...",
-            0,
-        );
-        let mut shortcuts_data: Value = serde_json::from_str(shortcuts_str.as_str())
-            .expect("Should have been able to parse json string.");
-
-        let shortcuts_obj_map: &mut Value = shortcuts_data
-            .get_mut("shortcuts")
-            .expect("key: shortcuts should have existed.");
-        let shortcuts_map: &mut Map<String, Value> = shortcuts_obj_map
-            .as_object_mut()
-            .expect("Should have been able to convert shortcuts to map");
-
-        for (_, shortcut) in shortcuts_map.into_iter() {
-            let shortcut_map: &mut Map<String, Value> = shortcut
-                .as_object_mut()
-                .expect("should have been able to convert shortcut to map.");
-            let shortcut_appid_val: &Value = shortcut_map
-                .get("appid")
-                .expect("shortcut should have had an appid");
-            let shortcut_appid_num: i64 = shortcut_appid_val
-                .as_i64()
-                .expect("should have been able to convert shortcut appid to str.");
-            let shortcut_appid: String = shortcut_appid_num.to_string();
-
-            let path_key: String = format!("{}_icon", shortcut_appid.to_owned()).to_string();
-
-            if paths_id_map.contains_key(&path_key) {
-                let changed_path: &ChangedPath = paths_id_map
-                    .get(&path_key)
-                    .expect("entry should have existed.");
-                shortcut_map.insert(
-                    String::from("icon"),
-                    Value::String(changed_path.targetPath.to_owned()),
-                );
-            }
-        }
-
-        let mut modified_shortcuts_data: Map<String, Value> = Map::new();
-        modified_shortcuts_data.insert(String::from("shortcuts"), shortcuts_obj_map.to_owned());
-        shortcuts_data = Value::Object(modified_shortcuts_data);
-
-        let shortcuts_vdf_path: PathBuf = PathBuf::from(file_paths::get_shortcuts_path(
-            &app_handle,
-            steam_path.to_owned(),
-            steam_active_user_id,
-        ));
-        write_shortcuts_vdf(&shortcuts_vdf_path, shortcuts_data);
-        logger::log_core(&app_handle, "Changes to shortcuts saved.", 0);
-    } else {
-        logger::log_core(
-            &app_handle,
-            "No changes to shortcuts detected. Skipping...",
-            0,
-        );
-    }
-
-    let changed_res = serde_json::to_string::<Vec<ChangedPath>>(paths_to_set.as_ref());
-
-    if changed_res.is_err() {
-        let err = changed_res.err().unwrap();
-        logger::log_core(&app_handle, format!("{}", err.to_string()).as_str(), 2);
-        return String::from("[]");
-    }
-
-    return changed_res.unwrap();
-}
-
-#[tauri::command]
-/// Writes the user's shortcuts.vdf file.
-pub async fn write_shortcuts(
-    app_handle: AppHandle,
-    steam_path: String,
-    steam_active_user_id: String,
-    shortcuts_str: String,
-) -> bool {
-    logger::log_core(&app_handle, "Writing shortcuts.vdf...", 0);
-    let shortcuts_vdf_path: PathBuf = PathBuf::from(file_paths::get_shortcuts_path(
+    let shortcuts_path: PathBuf = PathBuf::from(file_paths::get_shortcuts_path(
         &app_handle,
         steam_path,
         steam_active_user_id,
     ));
-    let shortcuts_data: Value = serde_json::from_str(shortcuts_str.as_str())
-        .expect("Should have been able to parse json string.");
 
-    let success: bool = write_shortcuts_vdf(&shortcuts_vdf_path, shortcuts_data);
+    let save_res = filter_paths(
+        &grids_dir,
+        &current_art_dict,
+        &original_art_dict,
+        &shortcut_icons,
+    )
+    .and_then(|changed_paths| {
+        apply_image_changes(&changed_paths, &grids_dir)?;
+        apply_logo_positions(&changed_logo_positions, &grids_dir)?;
 
-    if success {
-        logger::log_core(&app_handle, "Changes to shortcuts saved.", 0);
-        return true;
-    } else {
-        logger::log_core(&app_handle, "Changes to shortcuts failed.", 0);
-        return false;
+        let changed_icons =
+            get_changed_shortcut_icons(&changed_paths, &shortcut_icons, &original_shortcut_icons);
+        if !changed_icons.is_empty() {
+            update_shortcut_icons(&shortcuts_path, &changed_icons)?;
+        }
+
+        return Ok(changed_paths);
+    });
+
+    match save_res {
+        Ok(changed_paths) => {
+            for changed_path in &changed_paths {
+                logger::log_core(
+                    &app_handle,
+                    format!(
+                        "Saved {} of {}: {} -> {}.",
+                        changed_path.gridType,
+                        changed_path.appId,
+                        changed_path.sourcePath,
+                        changed_path.targetPath
+                    )
+                    .as_str(),
+                    0,
+                );
+            }
+
+            return json!(changed_paths).to_string();
+        }
+        Err(err) => {
+            logger::log_core(&app_handle, &err, 2);
+            return error_response(&err);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A Steam-like directory with the grids of a user.
+    struct TestDir {
+        root: PathBuf,
+        grids: PathBuf,
+    }
+
+    impl TestDir {
+        /// The path contains "grid" on purpose, the name of the folder must not matter.
+        fn new(name: &str) -> TestDir {
+            let root =
+                std::env::temp_dir().join(format!("sarm-ingrid-{}-{}", name, std::process::id()));
+            let _ = fs::remove_dir_all(&root);
+            let grids = root.join("config/grid");
+            fs::create_dir_all(&grids).unwrap();
+            return TestDir { root, grids };
+        }
+
+        fn write(&self, name: &str, contents: &str) -> String {
+            let path = self.root.join(name);
+            fs::write(&path, contents).unwrap();
+            return path.to_string_lossy().replace("\\", "/");
+        }
+
+        fn read(&self, name: &str) -> Option<String> {
+            return fs::read_to_string(self.root.join(name)).ok();
+        }
+
+        fn save(
+            &self,
+            current: Value,
+            original: Value,
+            icons: Value,
+        ) -> Result<Vec<ChangedPath>, String> {
+            let current = serde_json::from_value(current).unwrap();
+            let original = serde_json::from_value(original).unwrap();
+            let changed =
+                filter_paths(&self.grids, &current, &original, icons.as_object().unwrap())?;
+            apply_image_changes(&changed, &self.grids)?;
+            return Ok(changed);
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+
+    #[test]
+    fn replaces_image_and_removes_the_old_one() {
+        let dir = TestDir::new("replace");
+        let old = dir.write("config/grid/1p.png", "old");
+        let new = dir.write("new.webp", "new");
+
+        let changed = dir
+            .save(
+                json!({ "1": { "Capsule": new } }),
+                json!({ "1": { "Capsule": old } }),
+                json!({}),
+            )
+            .unwrap();
+
+        assert!(changed[0].targetPath.ends_with("config/grid/1p.jpg"));
+        assert_eq!(dir.read("config/grid/1p.jpg").unwrap(), "new");
+        assert_eq!(fs::read_dir(&dir.grids).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn keeps_everything_if_a_source_is_missing() {
+        let dir = TestDir::new("missing");
+        let old = dir.write("config/grid/1p.png", "old");
+        let new = dir.write("new.png", "new");
+        let missing = dir.root.join("missing.png");
+
+        let res = dir.save(
+            json!({ "1": { "Capsule": missing }, "2": { "Hero": new } }),
+            json!({ "1": { "Capsule": old } }),
+            json!({}),
+        );
+
+        assert!(res.unwrap_err().contains("missing.png"));
+        assert_eq!(dir.read("config/grid/1p.png").unwrap(), "old");
+        assert_eq!(fs::read_dir(&dir.grids).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn same_file_with_other_separators_is_kept() {
+        let dir = TestDir::new("same");
+        let old = dir.write("config/grid/1p.png", "old");
+        let mixed = old.replace("grid/1p", "grid\\1p");
+
+        // Picking the file that is already set only counts as the same path on Windows.
+        if cfg!(target_os = "windows") {
+            let changed = dir
+                .save(
+                    json!({ "1": { "Capsule": mixed } }),
+                    json!({ "1": { "Capsule": old } }),
+                    json!({}),
+                )
+                .unwrap();
+            assert!(changed.is_empty());
+        }
+
+        assert_eq!(dir.read("config/grid/1p.png").unwrap(), "old");
+    }
+
+    #[test]
+    fn image_of_another_change_can_be_the_source() {
+        let dir = TestDir::new("swap");
+        let capsule = dir.write("config/grid/1p.png", "capsule");
+        let hero = dir.write("config/grid/1_hero.png", "hero");
+
+        dir.save(
+            json!({ "1": { "Capsule": hero, "Hero": capsule } }),
+            json!({ "1": { "Capsule": capsule, "Hero": hero } }),
+            json!({}),
+        )
+        .unwrap();
+
+        assert_eq!(dir.read("config/grid/1p.png").unwrap(), "hero");
+        assert_eq!(dir.read("config/grid/1_hero.png").unwrap(), "capsule");
+    }
+
+    #[test]
+    fn missing_old_image_is_no_error_and_library_cache_stays() {
+        let dir = TestDir::new("gone");
+        let cached = dir.write("library_600x900.jpg", "original");
+        let new = dir.write("new.png", "new");
+        let gone = dir.grids.join("1_hero.png");
+
+        dir.save(
+            json!({ "1": { "Capsule": "REMOVE", "Hero": new }, "2": { "Hero": "REMOVE" } }),
+            json!({ "1": { "Capsule": cached, "Hero": gone }, "2": { "Hero": gone } }),
+            json!({}),
+        )
+        .unwrap();
+
+        assert_eq!(dir.read("library_600x900.jpg").unwrap(), "original");
+        assert_eq!(dir.read("config/grid/1_hero.png").unwrap(), "new");
+    }
+
+    #[test]
+    fn steam_icon_can_be_replaced_and_restored() {
+        let dir = TestDir::new("icon");
+        let icon = dir.write("abc.jpg", "original");
+        let new = dir.write("new.png", "new");
+
+        for source in [&new, &dir.write("newer.png", "newer")] {
+            dir.save(
+                json!({ "1": { "Icon": source } }),
+                json!({ "1": { "Icon": icon } }),
+                json!({}),
+            )
+            .unwrap();
+        }
+        assert_eq!(dir.read("abc.jpg").unwrap(), "newer");
+
+        dir.save(
+            json!({ "1": { "Icon": "REMOVE" } }),
+            json!({ "1": { "Icon": icon } }),
+            json!({}),
+        )
+        .unwrap();
+        assert_eq!(dir.read("abc.jpg").unwrap(), "original");
+    }
+
+    #[test]
+    fn steam_icon_without_original_is_skipped() {
+        let dir = TestDir::new("noicon");
+        let new = dir.write("new.png", "new");
+
+        let changed = dir
+            .save(
+                json!({ "1": { "Icon": new, "Capsule": new } }),
+                json!({}),
+                json!({}),
+            )
+            .unwrap();
+
+        let icon = changed.iter().find(|path| path.gridType == "Icon").unwrap();
+        assert_eq!(icon.targetPath, REMOVE);
+        assert_eq!(dir.read("config/grid/1p.png").unwrap(), "new");
+    }
+
+    #[test]
+    fn removing_a_missing_logo_position_is_no_error() {
+        let dir = TestDir::new("logo");
+        let positions = json!({ "1": "REMOVE", "2": "{}" });
+
+        apply_logo_positions(positions.as_object().unwrap(), &dir.grids).unwrap();
+        assert_eq!(dir.read("config/grid/2.json").unwrap(), "{}");
+    }
+
+    #[test]
+    fn only_changes_the_icon_of_the_current_shortcuts() {
+        let dir = TestDir::new("shortcuts");
+        let path = dir.root.join("shortcuts.vdf");
+        let new = dir.write("new.png", "new");
+
+        // Steam added game 3 and changed game 1 while the app was open.
+        let shortcuts = json!({
+            "0": { "appid": 1, "icon": "old.png", "LaunchOptions": "-new" },
+            "1": { "appid": 2, "icon": "keep.png" },
+            "2": { "appid": 3, "icon": "" },
+            "3": { "appid": 4, "icon": "remove.png" },
+        });
+        write_shortcuts_vdf(&path, &json!({ "shortcuts": shortcuts })).unwrap();
+
+        let icons = json!({ "1": new, "2": "keep.png", "4": "" });
+        let original = json!({ "1": "old.png", "2": "keep.png", "4": "remove.png" });
+        let changed = dir
+            .save(
+                json!({ "1": { "Icon": new }, "4": { "Icon": "REMOVE" } }),
+                json!({}),
+                icons.clone(),
+            )
+            .unwrap();
+        let changed_icons = get_changed_shortcut_icons(
+            &changed,
+            icons.as_object().unwrap(),
+            original.as_object().unwrap(),
+        );
+        update_shortcut_icons(&path, &changed_icons).unwrap();
+
+        let mut expected = shortcuts;
+        let grid_icon = dir.grids.join("1_icon.jpg");
+        expected["0"]["icon"] = json!(grid_icon.to_string_lossy().replace("\\", "/"));
+        expected["3"]["icon"] = json!("");
+        assert_eq!(open_shortcuts_vdf(&path), expected);
     }
 }

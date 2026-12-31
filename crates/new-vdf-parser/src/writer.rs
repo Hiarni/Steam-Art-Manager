@@ -219,16 +219,18 @@ impl Writer<'_> {
     }
   }
   
-  /// Expands the capacity of the underlying buffer.
-  fn expand_capacity(&mut self) {
-    self.data.resize(self.data.len() * 2, 0);
+  /// Makes sure at least `length` more bytes fit into the underlying buffer.
+  fn ensure_capacity(&mut self, length: usize) {
+    let needed = self.offset + length + 1;
+
+    if self.data.len() < needed {
+      self.data.resize(needed.max(self.data.len() * 2), 0);
+    }
   }
 
   /// Data writing interface.
   fn write_i<T: HasByteConvert>(&mut self, data: T, length: u8, endianness: bool) -> u8 {
-    if self.remaining() <= length.into() {
-      self.expand_capacity()
-    }
+    self.ensure_capacity(length.into());
 
     if endianness {
       return T::to_le_bytes(self.data, data, self.offset);
@@ -321,9 +323,7 @@ impl Writer<'_> {
       length_to_return += 4;
     }
     
-    if self.remaining() <= str_bytes_len {
-      self.expand_capacity()
-    }
+    self.ensure_capacity(str_bytes_len);
     
     let mut i: usize = 0;
     while i < str_bytes_len {

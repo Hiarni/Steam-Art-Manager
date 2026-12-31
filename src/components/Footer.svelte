@@ -21,7 +21,9 @@
         label="Save"
         padding="0.25rem 0.75rem"
         highlight
-        onClick={AppController.saveChanges}
+        onClick={async () => {
+          await AppController.saveChanges();
+        }}
       />
       <Button
         label="Cancel"

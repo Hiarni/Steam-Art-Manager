@@ -1,9 +1,10 @@
 use crate::{logger, steam::local_files::file_paths};
 
 use std::{
-    fs::{File, read, read_dir},
-    io::{self, BufReader, Write},
-    path::PathBuf,
+    error::Error,
+    fs::{self, File, read_dir},
+    io::{self, BufReader, Read},
+    path::{Path, PathBuf},
 };
 
 use serde_json::{Map, Value};
@@ -13,302 +14,235 @@ use zip::{self, write::SimpleFileOptions};
 
 use home::home_dir;
 
-/// Gets the id for a grid from its name.
-pub fn get_id_from_grid_name(grid_name: &str) -> (String, String) {
-    let dot_index: usize = grid_name
-        .find(".")
-        .expect("File should have had a file extension");
-    let underscore_index_res = grid_name.find("_");
-    let name: &str = &grid_name[0..dot_index];
+/// The largest file that is imported from a zip.
+const MAX_IMPORT_SIZE: u64 = 200 * 1024 * 1024;
 
-    if underscore_index_res.is_some() {
-        let underscore_index =
-            underscore_index_res.expect("Should have been able to get underscore index.");
-        let id: &str = &name[0..underscore_index];
-        let grid_type: &str = &name[(underscore_index + 1)..];
+/// The file types that are imported from a zip.
+const IMAGE_EXTENSIONS: [&str; 7] = ["png", "jpg", "jpeg", "webp", "gif", "ico", "tga"];
 
-        return (id.to_owned(), grid_type.to_owned());
-    } else if name.ends_with("p") {
-        let id = &name[0..(name.len() - 1)];
-        return (id.to_owned(), "capsule".to_owned());
-    } else {
-        if &grid_name[(dot_index + 1)..] == "json" {
-            return (name.to_owned(), "logoposition".to_owned());
-        } else {
-            return (name.to_owned(), "widecapsule".to_owned());
+/// Gets the app id, grid type and file extension from the name of a grid file.
+/// Returns None for all files that don't belong to Steam's grids.
+pub fn parse_grid_name(grid_name: &str) -> Option<(String, String, String)> {
+    let (name, extension) = grid_name.rsplit_once('.')?;
+
+    let (id, grid_type) = if let Some((id, grid_type)) = name.split_once('_') {
+        if !["hero", "logo", "icon"].contains(&grid_type) {
+            return None;
         }
+        (id, grid_type)
+    } else if let Some(id) = name.strip_suffix('p') {
+        (id, "capsule")
+    } else if extension == "json" {
+        (name, "logoposition")
+    } else {
+        (name, "widecapsule")
+    };
+
+    if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
     }
+
+    return Some((id.to_owned(), grid_type.to_owned(), extension.to_owned()));
+}
+
+/// Encodes a shortcut's name, so it can be used as a part of a file name.
+fn encode_name(name: &str) -> String {
+    return name
+        .bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || byte == b' ' || byte == b'-' {
+                (byte as char).to_string()
+            } else {
+                format!("%{:02X}", byte)
+            }
+        })
+        .collect();
 }
 
 /// Constructs the export names for grids.
 fn construct_grid_export_name(
-    filename: &str,
-    id: &String,
-    grid_type: &String,
+    id: &str,
+    grid_type: &str,
+    extension: &str,
     platform: &str,
     id_name_map: &Map<String, Value>,
 ) -> String {
-    let dot_index: usize = filename
-        .find(".")
-        .expect("File should have had a file extension");
-    let file_ext: &str = &filename[dot_index..];
+    let name = id_name_map.get(id).and_then(Value::as_str);
 
-    let mut filename_core: String = id.to_owned();
+    let core = match name {
+        Some(name) if platform == "nonsteam" => encode_name(name),
+        _ => id.to_owned(),
+    };
 
-    if platform == "nonsteam" && id_name_map.contains_key(id) {
-        let shortcut_name_value: &Value = id_name_map
-            .get(id)
-            .expect("Shortcut name map should have contained shortcut id.");
-        let shortcut_name: &str = shortcut_name_value
-            .as_str()
-            .expect("Should have been able to convert shortcut name value to str.");
-
-        filename_core = shortcut_name.to_owned();
-    }
-
-    let mut output_filename: String = String::from(platform);
-    output_filename.push_str("__");
-    output_filename.push_str(&filename_core);
-    output_filename.push_str("__");
-    output_filename.push_str(&grid_type);
-    output_filename.push_str(file_ext);
-
-    return output_filename;
+    return format!("{}__{}__{}.{}", platform, core, grid_type, extension);
 }
 
-/// Pulls the necessary information from a grid's export name.
-fn deconstruct_grid_export_name(filename: &str) -> (String, String, String, String) {
-    let dot_index: usize = filename
-        .find(".")
-        .expect("File should have had a file extension");
-    let file_ext: &str = &filename[dot_index..];
-
-    let parts: Vec<&str> = filename.split("__").collect();
-    let grid_type: &str = &parts[2][..(parts[2].len() - file_ext.len())];
-
-    return (
-        parts[0].to_owned(),
-        parts[1].to_owned(),
-        grid_type.to_owned(),
-        file_ext.to_owned(),
-    );
-}
-
-/// Get the proper name for a grid when importing.
+/// Get the platform, app id and proper file name for a grid when importing.
+/// Returns None for all entries that can't be a grid or belong to an unknown shortcut.
 fn get_import_grid_name(
-    app_handle: &AppHandle,
-    filename: &str,
+    entry_name: &str,
     name_id_map: &Map<String, Value>,
-) -> (String, String, String) {
-    if filename.contains("__") {
-        let (platform, filename_core, grid_type, file_ext) = deconstruct_grid_export_name(filename);
+) -> Option<(String, String, String)> {
+    // ? Only the file name counts, grids are never located in sub folders.
+    let filename = entry_name.rsplit(['/', '\\']).next()?;
 
-        let mut file_core: &str = &filename_core;
-        let file_grid_type: &str;
+    let (platform, grid_name) = if filename.contains("__") {
+        let (name, extension) = filename.rsplit_once('.')?;
+        let parts: Vec<&str> = name.split("__").collect();
+        let [platform, core, grid_type] = parts[..] else {
+            return None;
+        };
 
-        match grid_type.as_str() {
-            "capsule" => {
-                file_grid_type = "p";
-            }
-            "widecapsule" => {
-                file_grid_type = "";
-            }
-            "hero" => {
-                file_grid_type = "_hero";
-            }
-            "logo" => {
-                file_grid_type = "_logo";
-            }
-            "icon" => {
-                file_grid_type = "_icon";
-            }
-            "logoposition" => {
-                file_grid_type = "";
-            }
-            _ => {
-                logger::log_core(
-                    app_handle,
-                    format!("Unexpected grid type: {}", grid_type).as_str(),
-                    1,
-                );
-                return ("".to_string(), "".to_string(), "".to_string());
-            }
-        }
+        let id = name_id_map
+            .iter()
+            .find(|(name, _)| platform == "nonsteam" && encode_name(name) == core)
+            .and_then(|(_, id)| id.as_str())
+            .unwrap_or(core);
 
-        if platform == "nonsteam" && name_id_map.contains_key(file_core) {
-            let shortcut_id_value: &Value = name_id_map
-                .get(file_core)
-                .expect("Should have been able to get shortcut id from name map");
-            file_core = shortcut_id_value
-                .as_str()
-                .expect("Should have been able to convert shortcut name to id.");
-        }
+        let suffix = match grid_type {
+            "capsule" => "p",
+            "widecapsule" | "logoposition" => "",
+            "hero" => "_hero",
+            "logo" => "_logo",
+            "icon" => "_icon",
+            _ => return None,
+        };
 
-        let mut output_filename: String = String::from(file_core);
-        output_filename.push_str(file_grid_type);
-        output_filename.push_str(&file_ext);
-
-        return (
-            platform.to_owned(),
-            String::from(file_core),
-            output_filename,
-        );
+        (platform, format!("{}{}.{}", id, suffix, extension))
     } else {
-        let dot_index: usize = filename
-            .find(".")
-            .expect("File should have had a file extension");
-        let appid: &str = &filename[..dot_index];
-        return (String::from(""), appid.to_owned(), filename.to_owned());
+        ("", filename.to_owned())
+    };
+
+    // ? This makes sure that the name can't point to a location outside of the grids folder.
+    let (id, grid_type, extension) = parse_grid_name(&grid_name)?;
+
+    if grid_type != "logoposition"
+        && !IMAGE_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())
+    {
+        return None;
     }
+
+    return Some((platform.to_owned(), id, grid_name));
 }
 
-/// Generates a Grids zip file export.
-fn generate_grids_zip(
-    app_handle: &AppHandle,
-    grids_dir_path: PathBuf,
-    zip_file_path: PathBuf,
+/// Writes all grids to a zip file. Returns the number of entries.
+fn write_grids_zip(
+    grids_dir_path: &Path,
+    zip_file: File,
     platform_id_map: &Map<String, Value>,
     id_name_map: &Map<String, Value>,
-) -> bool {
-    let grids_dir_contents = read_dir(grids_dir_path).unwrap();
-    let zip_file: File = File::create(zip_file_path)
-        .expect("File's directory should have existed since user picked it.");
+) -> Result<usize, Box<dyn Error>> {
     let mut zip_writer: zip::ZipWriter<File> = zip::ZipWriter::new(zip_file);
-    let _ = zip_writer.set_flush_on_finish_file(true);
-
     let entry_options =
         SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let mut num_entries = 0;
 
-    for dir_entry in grids_dir_contents {
-        let entry = dir_entry.expect("Should have been able to get directory entry.");
+    for dir_entry in read_dir(grids_dir_path)? {
+        let entry = dir_entry?;
+        let filename = entry.file_name().to_string_lossy().to_string();
 
-        if !entry.file_type().unwrap().is_file() {
-            logger::log_core(
-                app_handle,
-                format!(
-                    "Grid entry {} is a directory, skipping...",
-                    entry.file_name().to_str().unwrap()
-                )
-                .as_str(),
-                1,
-            );
+        if !entry.file_type()?.is_file() {
             continue;
         }
 
-        let contents: Vec<u8> =
-            read(entry.path()).expect("Should have been able to read file, but couldn't.");
-        let filename = entry.file_name();
-        let filename_str: &str = filename.to_str().unwrap();
-        let (id, grid_type) = get_id_from_grid_name(filename_str);
-
-        if !platform_id_map.contains_key(&id) {
-            logger::log_core(
-                app_handle,
-                format!(
-                    "Grid entry {} is not in appids list, skipping...",
-                    entry.file_name().to_str().unwrap()
-                )
-                .as_str(),
-                1,
-            );
+        let Some((id, grid_type, extension)) = parse_grid_name(&filename) else {
             continue;
-        }
+        };
+        let Some(platform) = platform_id_map.get(&id).and_then(Value::as_str) else {
+            continue;
+        };
 
-        let platform_value: &Value = platform_id_map
-            .get(&id)
-            .expect("Platform map should have contained game/shortcut id.");
-        let platform: &str = platform_value
-            .as_str()
-            .expect("Should have been able to convert platform to string.");
+        let export_name =
+            construct_grid_export_name(&id, &grid_type, &extension, platform, id_name_map);
 
-        let modified_filename =
-            construct_grid_export_name(filename_str, &id, &grid_type, platform, id_name_map);
-        let in_zip_filename = modified_filename;
-
-        let _ = zip_writer.start_file(in_zip_filename, entry_options);
-        let _ = zip_writer.write(&contents);
-
-        logger::log_core(
-            app_handle,
-            format!(
-                "Wrote entry {} to zip.",
-                entry.file_name().to_str().unwrap()
-            )
-            .as_str(),
-            0,
-        );
+        zip_writer.start_file(export_name, entry_options)?;
+        io::copy(&mut File::open(entry.path())?, &mut zip_writer)?;
+        num_entries += 1;
     }
 
-    let _ = zip_writer.finish();
+    zip_writer.finish()?.sync_all()?;
 
-    logger::log_core(app_handle, "Successfully wrote export zip.", 0);
-
-    return true;
+    return Ok(num_entries);
 }
 
-/// Sets the users grids from a Grids zip file.
-fn set_grids_from_zip(
-    app_handle: &AppHandle,
-    grids_dir_path: PathBuf,
-    zip_file_path: PathBuf,
-    name_id_map: &Map<String, Value>,
-) -> (bool, Map<String, Value>) {
-    let mut icon_map: Map<String, Value> = Map::new();
+/// Generates a Grids zip file export. An existing file is only replaced if the export succeeded.
+fn generate_grids_zip(
+    grids_dir_path: &Path,
+    zip_file_path: &Path,
+    platform_id_map: &Map<String, Value>,
+    id_name_map: &Map<String, Value>,
+) -> Result<usize, Box<dyn Error>> {
+    let mut temp_name = zip_file_path.as_os_str().to_owned();
+    temp_name.push(".part");
+    let temp_path = PathBuf::from(temp_name);
 
-    let zip_file =
-        File::open(zip_file_path).expect("File should have existed since user picked it.");
-    let buffer_reader = BufReader::new(zip_file);
-    let mut zip_reader = zip::ZipArchive::new(buffer_reader)
-        .expect("Should have been able to create reader because file existed.");
+    let result = File::create(&temp_path)
+        .map_err(Box::from)
+        .and_then(|file| write_grids_zip(grids_dir_path, file, platform_id_map, id_name_map))
+        .and_then(|num_entries| {
+            let num_written = zip::ZipArchive::new(File::open(&temp_path)?)?.len();
+            if num_written != num_entries {
+                return Err("The zip file is incomplete.".into());
+            }
 
-    if zip_reader.is_empty() {
-        logger::log_core(app_handle, "No entries in zip.", 0);
-        return (false, icon_map);
+            fs::rename(&temp_path, zip_file_path)?;
+            return Ok(num_entries);
+        });
+
+    if result.is_err() {
+        let _ = fs::remove_file(&temp_path);
     }
+
+    return result;
+}
+
+/// Sets the users grids from a Grids zip file. Returns the number of imported grids and the new shortcut icons.
+fn set_grids_from_zip(
+    grids_dir_path: &Path,
+    zip_file_path: &Path,
+    name_id_map: &Map<String, Value>,
+) -> Result<(usize, Map<String, Value>), Box<dyn Error>> {
+    let mut icon_map: Map<String, Value> = Map::new();
+    let mut num_imported = 0;
+
+    let mut zip_reader = zip::ZipArchive::new(BufReader::new(File::open(zip_file_path)?))?;
 
     for i in 0..zip_reader.len() {
-        let mut zip_file = zip_reader.by_index(i).unwrap();
+        let mut zip_file = zip_reader.by_index(i)?;
 
-        if zip_file.is_file() {
-            let mangled_name: PathBuf = zip_file.mangled_name();
-            let (platform, appid, adjusted_file_name) = get_import_grid_name(
-                app_handle,
-                mangled_name
-                    .to_str()
-                    .expect("Should have been able to convert pathbuf to string."),
-                name_id_map,
-            );
+        if !zip_file.is_file() || zip_file.size() > MAX_IMPORT_SIZE {
+            continue;
+        }
 
-            if platform == "".to_string() && appid == "".to_string() {
-                continue;
-            }
+        let Some((platform, appid, file_name)) = get_import_grid_name(zip_file.name(), name_id_map)
+        else {
+            continue;
+        };
 
-            let dest_path = grids_dir_path.join(PathBuf::from(&adjusted_file_name));
+        let dest_path = grids_dir_path.join(&file_name);
+        let temp_path = grids_dir_path.join(format!("{}.sarm-tmp", file_name));
 
-            if platform == "nonsteam" && adjusted_file_name.contains("icon") {
-                let dest_path_str: &str = dest_path
-                    .to_str()
-                    .expect("Should have been able to convert dest path to string.");
-                icon_map.insert(appid, Value::String(dest_path_str.to_owned()));
-            }
+        let write_res = File::create(&temp_path)
+            .and_then(|mut file| {
+                io::copy(&mut (&mut zip_file).take(MAX_IMPORT_SIZE), &mut file)
+            })
+            .and_then(|_| fs::rename(&temp_path, &dest_path));
 
-            let mut outfile = File::create(&dest_path).unwrap();
-            io::copy(&mut zip_file, &mut outfile).expect("Should have been able to write file.");
-            logger::log_core(
-                app_handle,
-                format!("Wrote zip entry {}.", zip_file.name()).as_str(),
-                0,
-            );
-        } else {
-            logger::log_core(
-                app_handle,
-                format!("Zip entry {} is a directory, skipping...", zip_file.name()).as_str(),
-                1,
+        if let Err(err) = write_res {
+            let _ = fs::remove_file(&temp_path);
+            return Err(err.into());
+        }
+
+        if platform == "nonsteam" && file_name.contains("_icon") {
+            icon_map.insert(
+                appid,
+                Value::String(dest_path.to_string_lossy().replace("\\", "/")),
             );
         }
+        num_imported += 1;
     }
 
-    return (true, icon_map);
+    return Ok((num_imported, icon_map));
 }
 
 #[tauri::command]
@@ -319,7 +253,7 @@ pub async fn export_grids_to_zip(
     steam_active_user_id: String,
     platform_id_map: Map<String, Value>,
     id_name_map: Map<String, Value>,
-) -> bool {
+) -> Result<bool, String> {
     let file_dialog = app_handle
         .dialog()
         .file()
@@ -341,25 +275,36 @@ pub async fn export_grids_to_zip(
 
         let grids_dir_path =
             file_paths::get_grids_directory(&app_handle, steam_path, steam_active_user_id);
-        let succeeded = generate_grids_zip(
-            &app_handle,
-            PathBuf::from(grids_dir_path),
-            PathBuf::from(zip_path_str),
+        let export_res = generate_grids_zip(
+            Path::new(&grids_dir_path),
+            Path::new(&zip_path_str),
             &platform_id_map,
             &id_name_map,
-        );
+        )
+        .map_err(|err| err.to_string());
 
-        if succeeded {
-            logger::log_core(&app_handle, "Successfully saved the user's grids.", 0);
-            return true;
+        match export_res {
+            Ok(num_entries) => {
+                logger::log_core(
+                    &app_handle,
+                    format!("Successfully exported {} grids.", num_entries).as_str(),
+                    0,
+                );
+                return Ok(true);
+            }
+            Err(err) => {
+                logger::log_core(
+                    &app_handle,
+                    format!("Failed to save the user's grids. {}", err).as_str(),
+                    2,
+                );
+                return Err(err);
+            }
         }
-
-        logger::log_core(&app_handle, "Failed to save the user's grids.", 0);
-        return false;
     }
 
     logger::log_core(&app_handle, "No save location was chosen.", 0);
-    return false;
+    return Ok(false);
 }
 
 #[tauri::command]
@@ -369,7 +314,7 @@ pub async fn import_grids_from_zip(
     steam_path: String,
     steam_active_user_id: String,
     name_id_map: Map<String, Value>,
-) -> (bool, Map<String, Value>) {
+) -> Result<(bool, Map<String, Value>), String> {
     let file_dialog = app_handle
         .dialog()
         .file()
@@ -381,14 +326,14 @@ pub async fn import_grids_from_zip(
 
     if file_path.is_some() {
         let zip_file_path = file_path.unwrap();
-        let zip_path = zip_file_path.as_path().unwrap();
+        let zip_path = zip_file_path
+            .as_path()
+            .ok_or("Not a local file.".to_owned())?;
         logger::log_core(
             &app_handle,
             format!(
                 "Got file path: {}",
-                zip_path
-                    .to_str()
-                    .expect("Should have been able to convert path to string.")
+                zip_path.display()
             )
             .as_str(),
             0,
@@ -396,22 +341,181 @@ pub async fn import_grids_from_zip(
 
         let grids_dir_path =
             file_paths::get_grids_directory(&app_handle, steam_path, steam_active_user_id);
-        let (success, icon_map) = set_grids_from_zip(
-            &app_handle,
-            PathBuf::from(grids_dir_path),
-            zip_path.to_path_buf(),
-            &name_id_map,
-        );
+        let import_res =
+            set_grids_from_zip(Path::new(&grids_dir_path), zip_path, &name_id_map)
+                .map_err(|err| err.to_string());
 
-        if success {
-            logger::log_core(&app_handle, "Successfully set the user's grids.", 0);
-            return (success, icon_map);
+        match import_res {
+            Ok((num_imported, icon_map)) => {
+                logger::log_core(
+                    &app_handle,
+                    format!("Successfully imported {} grids.", num_imported).as_str(),
+                    0,
+                );
+                if num_imported == 0 {
+                    return Err("The zip file contains no grids.".to_owned());
+                }
+                return Ok((true, icon_map));
+            }
+            Err(err) => {
+                logger::log_core(
+                    &app_handle,
+                    format!("Failed to set the user's grids. {}", err).as_str(),
+                    2,
+                );
+                return Err(err);
+            }
         }
-
-        logger::log_core(&app_handle, "Failed to set the user's grids.", 0);
-        return (success, icon_map);
     }
 
     logger::log_core(&app_handle, "No zip file was selected by user.", 0);
-    return (false, Map::new());
+    return Ok((false, Map::new()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::io::Write;
+
+    fn test_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("sarm-zip-{}-{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("grid")).unwrap();
+        fs::create_dir_all(dir.join("other")).unwrap();
+        return dir;
+    }
+
+    fn file_names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        return names;
+    }
+
+    #[test]
+    fn parses_grid_names() {
+        let parse = |name: &str| {
+            parse_grid_name(name).map(|(id, grid_type, _)| format!("{} {}", id, grid_type))
+        };
+
+        assert_eq!(parse("123p.png").unwrap(), "123 capsule");
+        assert_eq!(parse("123.jpg").unwrap(), "123 widecapsule");
+        assert_eq!(parse("123_hero.png").unwrap(), "123 hero");
+        assert_eq!(parse("123_icon.jpg").unwrap(), "123 icon");
+        assert_eq!(parse("123.json").unwrap(), "123 logoposition");
+
+        for name in [
+            "123",
+            "",
+            ".DS_Store",
+            "desktop.ini",
+            "p.png",
+            "123.png_alt.bak",
+            "123_hero_old.png",
+        ] {
+            assert_eq!(parse(name), None, "{}", name);
+        }
+    }
+
+    #[test]
+    fn rejects_entries_outside_of_the_grids_folder() {
+        let map = json!({ "Game": "../../evil" });
+
+        for name in [
+            "steam__C:/Users/x/evil__widecapsule.exe",
+            "steam__C:evil__widecapsule.png",
+            "steam__..__widecapsule.png",
+            "nonsteam__Game__widecapsule.png",
+            "steam__123__widecapsule.exe",
+            "steam__123.png",
+            "steam__1__2__3__hero.png",
+        ] {
+            assert_eq!(
+                get_import_grid_name(name, map.as_object().unwrap()),
+                None,
+                "{}",
+                name
+            );
+        }
+
+        let (_, _, name) =
+            get_import_grid_name("grid/../123p.png", map.as_object().unwrap()).unwrap();
+        assert_eq!(name, "123p.png");
+    }
+
+    #[test]
+    fn export_can_be_imported_with_other_shortcut_ids() {
+        let dir = test_dir("roundtrip");
+        let name = "S.T.A.L.K.E.R.: A__B/C% ポ";
+        for file in ["10p.png", "20_icon.jpg", "20.json", "99p.png", "notes.txt"] {
+            fs::write(dir.join("grid").join(file), file).unwrap();
+        }
+
+        let zip_path = dir.join("export.zip");
+        let num_exported = generate_grids_zip(
+            &dir.join("grid"),
+            &zip_path,
+            json!({ "10": "steam", "20": "nonsteam" })
+                .as_object()
+                .unwrap(),
+            json!({ "20": name }).as_object().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(num_exported, 3);
+
+        let (num_imported, icons) = set_grids_from_zip(
+            &dir.join("other"),
+            &zip_path,
+            json!({ name: "77" }).as_object().unwrap(),
+        )
+        .unwrap();
+
+        assert_eq!(num_imported, 3);
+        assert_eq!(
+            file_names(&dir.join("other")),
+            ["10p.png", "77.json", "77_icon.jpg"]
+        );
+        assert!(icons["77"].as_str().unwrap().ends_with("77_icon.jpg"));
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn failed_export_keeps_the_previous_file() {
+        let dir = test_dir("failed");
+        let zip_path = dir.join("export.zip");
+        fs::write(&zip_path, "previous").unwrap();
+
+        let res = generate_grids_zip(&dir.join("missing"), &zip_path, &Map::new(), &Map::new());
+
+        assert!(res.is_err());
+        assert_eq!(fs::read_to_string(&zip_path).unwrap(), "previous");
+        assert!(!dir.join("export.zip.part").exists());
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn unknown_entries_are_skipped() {
+        let dir = test_dir("unknown");
+        let zip_path = dir.join("import.zip");
+        let mut writer = zip::ZipWriter::new(File::create(&zip_path).unwrap());
+        for name in ["grid/1p.png", "__MACOSX/grid/._1p.png", "nonsteam__X__hero.png"] {
+            writer
+                .start_file(name, SimpleFileOptions::default())
+                .unwrap();
+            writer.write_all(b"x").unwrap();
+        }
+        writer.finish().unwrap();
+
+        let (num_imported, _) =
+            set_grids_from_zip(&dir.join("other"), &zip_path, &Map::new()).unwrap();
+        assert_eq!(num_imported, 1);
+        assert_eq!(file_names(&dir.join("other")), ["1p.png"]);
+
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

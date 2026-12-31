@@ -297,7 +297,6 @@ fn main() {
       steam::local_files::file_readers::read_localconfig_vdf,
       steam::local_files::file_readers::get_installed_appids,
       handle_changes::save_changes,
-      handle_changes::write_shortcuts,
       download_grid,
       copy_grid_to_selected,
       clean_grids::clean_grids,

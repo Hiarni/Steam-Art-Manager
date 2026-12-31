@@ -13,7 +13,7 @@ pub struct GridInfo {
 
 pub static GRID_CACHE_TYPES: phf::Map<&'static str, &'static str> = phf_map! {
   "capsule" => "Capsule",
-  "wide_capsule" => "Wide Capsule",
+  "widecapsule" => "Wide Capsule",
   "hero" => "Hero",
   "logo" => "Logo",
   "icon" => "Icon",

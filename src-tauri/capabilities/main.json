@@ -44,7 +44,7 @@
       "allow": [
         "https://*.steamgriddb.com/api/*",
         "https://*.steamgriddb.com/file/*",
-        "http://api.steampowered.com/IPlayerService/GetOwnedGames/*",
+        "https://api.steampowered.com/IPlayerService/GetOwnedGames/*",
         "https://steamcommunity.com/profiles/*"
       ]
     },

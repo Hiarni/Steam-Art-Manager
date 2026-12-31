@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LogController } from "@controllers";
+  import { AppController, LogController } from "@controllers";
   import { Button } from "@interactables";
   import * as fs from "@tauri-apps/plugin-fs";
   import { onMount } from "svelte";
@@ -9,13 +9,14 @@
   } from "../../../stores/Modals";
   import ModalBody from "../modal-utils/ModalBody.svelte";
 
-  import { showInfoSnackbar } from "@stores/AppState";
+  import { showErrorSnackbar, showInfoSnackbar } from "@stores/AppState";
   import { convertFileSrc } from "@tauri-apps/api/core";
   import { type CleanConflict } from "@types";
   import { CLEAN_CONFLICT_GRID_DIMENSIONS, IMAGE_FADE_OPTIONS } from "@utils";
   import Lazy from "svelte-lazy";
 
   let open = $state(true);
+  let isRemoving = $state(false);
   let conflictNumber: number = $state(0);
   let conflict: CleanConflict | null | undefined = $state();
   let conflictGridType = $derived(conflict ? conflict.gridType : "");
@@ -31,16 +32,9 @@
   }
 
   /**
-   * Removes one of the two conflicting files.
-   * @param keepChoiceA If true, keep choice A, if false, keep choice B.
+   * Shows the next conflict, or finishes if there is none.
    */
-  async function deleteGrid(keepChoiceA: boolean): Promise<void> {
-    await fs.remove(keepChoiceA ? conflict!.fileBPath : conflict!.fileAPath);
-
-    LogController.log(
-      `Appid: ${conflict!.appid}. Keeping ${keepChoiceA ? conflict!.fileAName : conflict!.fileBName} and deleting ${keepChoiceA ? conflict!.fileBName : conflict!.fileAName}.`,
-    );
-
+  function showNextConflict(): void {
     conflict = getNextConflict();
 
     if (!conflict) {
@@ -48,7 +42,44 @@
       $cleanConflicts = [];
       $showInfoSnackbar({ message: "Finished cleaning!" });
       LogController.log("Finished cleaning!");
+      AppController.reloadGrids();
     }
+  }
+
+  /**
+   * Removes one of the two conflicting files.
+   * @param keepChoiceA If true, keep choice A, if false, keep choice B.
+   */
+  async function deleteGrid(keepChoiceA: boolean): Promise<void> {
+    const { fileAPath, fileAName, fileBPath, fileBName } = conflict!;
+    const [ keptPath, keptName ] = keepChoiceA ? [ fileAPath, fileAName ] : [ fileBPath, fileBName ];
+    const removedPath = keepChoiceA ? fileBPath : fileAPath;
+
+    if (isRemoving) return;
+    isRemoving = true;
+    try {
+      await fs.remove(removedPath);
+    } catch (e: any) {
+      $showErrorSnackbar({ message: "Failed to delete the grid." });
+      LogController.error(`Failed to delete ${removedPath}. Error: ${e?.message ?? e}`);
+      return;
+    } finally {
+      isRemoving = false;
+    }
+
+    // ? With three or more files of the same type, the removed file is part of the following conflicts.
+    for (const other of $cleanConflicts) {
+      if (other.fileAPath === removedPath) {
+        other.fileAPath = keptPath;
+        other.fileAName = keptName;
+      }
+    }
+
+    LogController.log(
+      `Appid: ${conflict!.appid}. Keeping ${keepChoiceA ? conflict!.fileAName : conflict!.fileBName} and deleting ${keepChoiceA ? conflict!.fileBName : conflict!.fileAName}.`,
+    );
+
+    showNextConflict();
   }
 
   /**
@@ -59,14 +90,7 @@
       `Appid: ${conflict!.appid}. Keeping both ${conflict!.fileAName} and ${conflict!.fileBName}.`,
     );
 
-    conflict = getNextConflict();
-
-    if (!conflict) {
-      $showCleanConflictDialog = false;
-      $cleanConflicts = [];
-      $showInfoSnackbar({ message: "Finished cleaning!" });
-      LogController.log("Finished cleaning!");
-    }
+    showNextConflict();
   }
 
   onMount(() => {
@@ -156,6 +180,7 @@
       onClick={() => {
         deleteGrid(true);
       }}
+      disabled={isRemoving}
       width="30%"
     />
     <Button
@@ -163,6 +188,7 @@
       onClick={() => {
         deleteGrid(false);
       }}
+      disabled={isRemoving}
       width="30%"
     />
     <Button label="Keep Both" onClick={keepBoth} width="30%" />

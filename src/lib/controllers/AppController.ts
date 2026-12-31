@@ -17,7 +17,7 @@
  */
 import { Platforms, activeUserId, appLibraryCache, autoGenLogoPos, cacheSelectedGrids, canSave, currentPlatform, customGameNames, gridType, isOnline, loadingGames, manualSteamGames, needsSGDBAPIKey, needsSteamKey, nonSteamGames, originalAppLibraryCache, originalLogoPositions, originalSteamShortcuts, selectedGameAppId, selectedGameName, showErrorSnackbar, showInfoSnackbar, steamGames, steamKey, steamLogoPositions, steamShortcuts, steamUsers, unfilteredLibraryCache } from "@stores/AppState";
 import { cleanConflicts, gameSearchModalCancel, gameSearchModalDefault, gameSearchModalSelect, gridModalInfo, showCleanConflictDialog, showGameSearchModal, showGridModal, showSettingsModal } from "@stores/Modals";
-import { GridTypes, type ChangedPath, type LogoPinPositions, type SGDBGame, type SGDBImage, type SteamLogoConfig } from "@types";
+import { GridTypes, type ChangedPath, type LogoPinPositions, type SGDBGame, type SGDBImage, type SteamLogoConfig, type SteamShortcut } from "@types";
 import { restartApp } from "@utils";
 import { createTippy } from "svelte-tippy";
 import { get } from "svelte/store";
@@ -73,21 +73,38 @@ export class AppController {
     const appIsOnline = get(isOnline);
     LogController.log(`App loaded. IsOnline: ${appIsOnline}.`);
 
-    loadingGames.set(true);
-    SteamController.getUserApps().then(() => {
-      loadingGames.set(false);
-
+    AppController.loadGames().then(() => {
       if (get(needsSGDBAPIKey)) {
         showSettingsModal.set(true);
       }
     });
   }
 
+  private static latestLoad = 0;
+
+  /**
+   * Loads the active user's games.
+   */
+  private static async loadGames(): Promise<void> {
+    const currentLoad = ++AppController.latestLoad;
+    loadingGames.set(true);
+
+    try {
+      await SteamController.getUserApps();
+    } catch (e: any) {
+      get(showErrorSnackbar)({ message: "Failed to load games" });
+      LogController.error(`Failed to load games. Error: ${e?.message ?? e}`);
+    } finally {
+      if (currentLoad === AppController.latestLoad) loadingGames.set(false);
+    }
+  }
+
   /**
    * Saves the current changes
+   * @returns Whether the changes were saved.
    * ? Logging complete.
    */
-  static async saveChanges(): Promise<void> {
+  static async saveChanges(): Promise<boolean> {
     LogController.log("Saving changes...");
 
     const unfilteredCache = get(unfilteredLibraryCache);
@@ -111,7 +128,7 @@ export class AppController {
       const autoGenPositions: Record<string, SteamLogoConfig> = {}
 
       for (const [appid, cache] of Object.entries(libraryCache)) {
-        const hasNewLogo = cache.Logo !== originalCache[appid].Logo && cache.Logo !== "REMOVE";
+        const hasNewLogo = cache.Logo !== originalCache[appid]?.Logo && cache.Logo !== "REMOVE";
 
         if (hasNewLogo) {
           autoGenPositions[appid] = {
@@ -133,7 +150,7 @@ export class AppController {
 
     for (const [ appid, steamLogo ] of Object.entries(steamLogoPos)) {
       const originalPos = originalLogoPos[appid]?.logoPosition;
-      const logoPos = steamLogo.logoPosition;
+      const logoPos = steamLogo?.logoPosition;
 
       if (!logoPos) continue;
       if (logoPos.nHeightPct !== originalPos?.nHeightPct || logoPos.nWidthPct !== originalPos?.nWidthPct || logoPos.pinnedPosition !== originalPos?.pinnedPosition) {
@@ -141,11 +158,12 @@ export class AppController {
       }
     }
 
-    const changedPaths = await RustInterop.saveChanges(get(activeUserId).toString(), libraryCache, originalCache, shortcuts, shortcutIcons, originalShortcutIcons, logoPosStrings);
+    const changedPaths = await RustInterop.saveChanges(get(activeUserId).toString(), libraryCache, originalCache, shortcutIcons, originalShortcutIcons, logoPosStrings);
     
     if ((changedPaths as any).error !== undefined) {
       get(showErrorSnackbar)({ message: "Changes failed." });
-      LogController.log("Changes failed.");
+      LogController.error(`Changes failed. ${(changedPaths as { error: string }).error}`);
+      return false;
     } else {
       for (const changedPath of (changedPaths as ChangedPath[])) {
         const originalPath = unfilteredCache[changedPath.appId]?.[changedPath.gridType] ?? "";
@@ -164,18 +182,26 @@ export class AppController {
 
       let logoPosEntries = Object.entries(steamLogoPos);
       logoPosEntries = logoPosEntries.filter(([ _, logoPos ]) => {
-        return logoPos.logoPosition && logoPos.logoPosition.pinnedPosition !== "REMOVE";
+        return logoPos?.logoPosition && logoPos.logoPosition.pinnedPosition !== "REMOVE";
       });
 
       const logoPos = Object.fromEntries(logoPosEntries);
       originalLogoPositions.set(structuredClone(logoPos));
       steamLogoPositions.set(structuredClone(logoPos));
       
-      get(showInfoSnackbar)({ message: "Changes saved" });
+      const skippedIcons = (changedPaths as ChangedPath[]).filter((path) => path.targetPath === "REMOVE" && path.sourcePath !== "REMOVE");
+      
+      if (skippedIcons.length > 0) {
+        get(showErrorSnackbar)({ message: `Saved, but ${skippedIcons.length} icon(s) can't be set` });
+        LogController.warn(`Steam has no icon to replace for: ${skippedIcons.map((path) => path.appId).join(", ")}.`);
+      } else {
+        get(showInfoSnackbar)({ message: "Changes saved" });
+      }
       LogController.log("Saved changes.");
     }
 
     canSave.set(false);
+    return true;
   }
 
   /**
@@ -226,16 +252,24 @@ export class AppController {
     const platform = get(currentPlatform);
 
     if (platform === Platforms.NON_STEAM) {
-      let shortcutToEdit = shortcuts.find((shortcut) => shortcut.appid.toString() === appId);
-      const targetShortcut = originalShortcuts.find((shortcut) => shortcut.appid.toString() === appId);
-      shortcutToEdit = targetShortcut;
+      const shortcutToEdit = shortcuts.find((shortcut) => shortcut.appid.toString() === appId);
+      const originalShortcut = originalShortcuts.find((shortcut) => shortcut.appid.toString() === appId);
+      if (shortcutToEdit && originalShortcut) shortcutToEdit.icon = originalShortcut.icon;
       steamShortcuts.set(structuredClone(shortcuts));
     }
     
-    appCache[appId] = originalCache[appId];
+    if (originalCache[appId]) {
+      appCache[appId] = originalCache[appId];
+    } else {
+      delete appCache[appId];
+    }
     appLibraryCache.set(structuredClone(appCache));
 
-    logoPositionCache[appId] = originalLogoCache[appId];
+    if (originalLogoCache[appId]) {
+      logoPositionCache[appId] = originalLogoCache[appId];
+    } else {
+      delete logoPositionCache[appId];
+    }
     steamLogoPositions.set(structuredClone(logoPositionCache));
 
     get(showInfoSnackbar)({ message: "Changes discarded" });
@@ -296,13 +330,10 @@ export class AppController {
 
     const appCache = get(appLibraryCache);
     const shortcuts = get(steamShortcuts);
-    const platform = get(currentPlatform);
 
     for (const game of games) {
-      if (platform === Platforms.NON_STEAM) {
-        const shortcutToEdit = shortcuts.find((shortcut) => shortcut.appid === game.appid)!;
-        shortcutToEdit.icon = "";
-      }
+      const shortcutToEdit = shortcuts.find((shortcut) => shortcut.appid === game.appid);
+      if (shortcutToEdit) shortcutToEdit.icon = "";
   
       appCache[game.appid] = {
         "Capsule": "REMOVE",
@@ -452,16 +483,42 @@ export class AppController {
   }
 
   /**
+   * Gets the names of all shortcuts that can be identified by their name.
+   * @param shortcuts The user's shortcuts.
+   * @returns A list of [appid, name].
+   */
+  private static getUniqueShortcutNames(shortcuts: SteamShortcut[]): [string, string][] {
+    const entries = shortcuts.map((shortcut): [string, string] => [ shortcut.appid.toString(), shortcut.AppName ]);
+    return entries.filter(([ _, name ]) => name && entries.filter((entry) => entry[1] === name).length === 1);
+  }
+
+  /**
+   * Reloads the grids from the user's grid folder. Discards unsaved changes.
+   */
+  static async reloadGrids(): Promise<void> {
+    await SteamController.getCacheData(get(steamGames), get(nonSteamGames));
+  }
+
+  /**
    * Prompts the user to select a .zip file containing steam game art.
    * ? Logging complete.
    */
   static async importGrids(): Promise<void> {
     LogController.log("Prompting user to grids.");
     const shortcuts = get(steamShortcuts);
-    const idsMapEntries: [string, string][] = Object.entries(shortcuts).map(([ shortcutId, shortcut ]) => { return [ shortcut.AppName, shortcutId ]; });
+    const idsMapEntries = AppController.getUniqueShortcutNames(shortcuts).map(([ shortcutId, name ]) => [ name, shortcutId ]);
     const shortcutIdsMap = Object.fromEntries(idsMapEntries);
 
-    const [ succeeded, iconsToSet ] = await RustInterop.importGridsFromZip(get(activeUserId).toString(), shortcutIdsMap);
+    let succeeded: boolean;
+    let iconsToSet: Record<string, string>;
+
+    try {
+      [ succeeded, iconsToSet ] = await RustInterop.importGridsFromZip(get(activeUserId).toString(), shortcutIdsMap);
+    } catch (e: any) {
+      get(showErrorSnackbar)({ message: "Import failed." });
+      LogController.error(`Import failed. ${e}`);
+      return;
+    }
 
     if (succeeded) {
       const shortcuts = get(steamShortcuts);
@@ -478,10 +535,7 @@ export class AppController {
       LogController.log("Successfully imported user's grids.");
       
       await AppController.saveChanges();
-
-      const filteredCache = await SteamController.getCacheData(get(nonSteamGames), get(steamGames));
-      originalAppLibraryCache.set(structuredClone(filteredCache));
-      appLibraryCache.set(filteredCache);
+      await AppController.reloadGrids();
     } else {
       LogController.log("Import grids cancelled.");
     }
@@ -501,10 +555,17 @@ export class AppController {
     platformEntries = platformEntries.concat([ ...games, ...manualGames ].map((game) => { return [ game.appid.toString(), "steam" ]; }));
     const platformIdMap = Object.fromEntries(platformEntries);
 
-    const namesMapEntries: [string, string][] = Object.entries(shortcuts).map(([ shortcutId, shortcut ]) => { return [ shortcutId, shortcut.AppName ]; });
-    const shortcutNamesMap = Object.fromEntries(namesMapEntries);
+    const shortcutNamesMap = Object.fromEntries(AppController.getUniqueShortcutNames(shortcuts));
 
-    const success = await RustInterop.exportGridsToZip(get(activeUserId).toString(), platformIdMap, shortcutNamesMap);
+    let success: boolean;
+
+    try {
+      success = await RustInterop.exportGridsToZip(get(activeUserId).toString(), platformIdMap, shortcutNamesMap);
+    } catch (e: any) {
+      get(showErrorSnackbar)({ message: "Export failed." });
+      LogController.error(`Export failed. ${e}`);
+      return;
+    }
 
     if (success) {
       get(showInfoSnackbar)({ message: "Export successful" });
@@ -536,15 +597,30 @@ export class AppController {
    * @param selectedGameIds The list of ids of games to delete grids for.
    */
   static async cleanDeadGrids(preset: "clean" | "custom", selectedGameIds: string[], ): Promise<void> {
+    if (preset === "clean" && (get(loadingGames) || SteamController.knownSteamAppIds.length === 0)) {
+      get(showErrorSnackbar)({ message: "Your games aren't loaded yet" });
+      LogController.warn("Skipped cleaning, because the list of games is not loaded.");
+      return;
+    }
+
+    const userId = get(activeUserId).toString();
+    // ? Shortcuts might have been added since the app was started.
+    const currentShortcuts: SteamShortcut[] = Object.values(await RustInterop.readShortcutsVdf(userId));
     const appids = [
+      ...SteamController.knownSteamAppIds,
       ...get(steamGames).map((game) => game.appid.toString()),
       ...get(nonSteamGames).map((game) => game.appid.toString()),
       ...get(manualSteamGames).map((game) => game.appid.toString()),
+      ...currentShortcuts.map((shortcut) => shortcut.appid.toString()),
     ];
 
-    const conflicts = await RustInterop.cleanGrids(get(activeUserId).toString(), preset as string, appids, selectedGameIds);
-    
-    if (conflicts.length > 0) {
+    const conflicts = await RustInterop.cleanGrids(userId, preset as string, appids, selectedGameIds);
+    await AppController.reloadGrids();
+
+    if ("error" in conflicts) {
+      get(showErrorSnackbar)({ message: "Cleaning failed." });
+      LogController.error(`Cleaning failed. ${conflicts.error}`);
+    } else if (conflicts.length > 0) {
       cleanConflicts.set(conflicts);
       showCleanConflictDialog.set(true);
     } else {
@@ -645,9 +721,14 @@ export class AppController {
 
         activeUserId.set(parseInt(userId));
 
+        // ? The previous user's data must never be saved for the new user.
+        for (const store of [ steamGames, nonSteamGames, steamShortcuts, originalSteamShortcuts ]) store.set([]);
+        for (const store of [ appLibraryCache, originalAppLibraryCache, unfilteredLibraryCache, steamLogoPositions, originalLogoPositions ]) store.set({});
+
         const steamApiKeyMapSetting = SettingsController.get<Record<string, string>>("steamApiKeyMap");
         if (steamApiKeyMapSetting[userId] && steamApiKeyMapSetting[userId] !== "") {
           steamKey.set(steamApiKeyMapSetting[userId]);
+          needsSteamKey.set(false);
         } else {
           steamKey.set("");
           needsSteamKey.set(true);
@@ -659,9 +740,7 @@ export class AppController {
           );
         }
 
-        loadingGames.set(true);
-        SteamController.getUserApps().then(() => {
-          loadingGames.set(false);
+        AppController.loadGames().then(() => {
           LogController.log(`Switched user to ${user.AccountName} id: ${userId}.`);
         });
       } else {
@@ -676,7 +755,6 @@ export class AppController {
    * Reloads the Steam apps.
    */
   static async reloadSteamGames(): Promise<void> {
-    await SteamController.getUserApps();
-    loadingGames.set(false);
+    await AppController.loadGames();
   }
 }

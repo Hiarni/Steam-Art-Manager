@@ -34,8 +34,7 @@
       );
 
       if (shouldSaveAndOpen) {
-        await AppController.saveChanges();
-        $showCleanGridsModal = true;
+        if (await AppController.saveChanges()) $showCleanGridsModal = true;
       }
     } else {
       $showCleanGridsModal = true;

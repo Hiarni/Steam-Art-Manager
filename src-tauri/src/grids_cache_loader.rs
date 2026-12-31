@@ -3,6 +3,7 @@ use crate::steam::local_files::file_paths;
 use crate::types::GRID_CACHE_TYPES;
 use crate::types::GridInfo;
 use crate::types::LIBRARY_CACHE_TYPES;
+use crate::zip_controller::parse_grid_name;
 
 use std::collections::HashMap;
 use std::fs;
@@ -11,26 +12,6 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value};
 use tauri::AppHandle;
-
-/// Gets the id and grid_type from a grid's filename.
-fn get_info_from_gridname(grid_name: String) -> Result<(String, String), String> {
-    let dot_index = grid_name.find(".").unwrap();
-    let underscore_index = grid_name.find("_");
-    let name = (&grid_name[0..dot_index]).to_owned();
-
-    if underscore_index.is_some() {
-        let index = underscore_index.unwrap();
-        let id = (&name[0..index]).to_owned();
-        let grid_type = (&name[(index + 1)..]).to_owned();
-
-        return Ok((id, grid_type));
-    } else if name.ends_with("p") {
-        let id = (&name[0..name.len() - 1]).to_owned();
-        return Ok((id, "capsule".to_owned()));
-    } else {
-        return Ok((name, "wide_capsule".to_owned()));
-    }
-}
 
 /// Adds a grid_cache file to the cache.
 fn add_grid_file_to_cache(
@@ -43,26 +24,14 @@ fn add_grid_file_to_cache(
 ) {
     if filename.ends_with(".json") {
         let file_path = entry.path();
-        let path_str = file_path.to_str().unwrap();
-        logo_configs.push(path_str.to_owned());
+        logo_configs.push(file_path.to_string_lossy().to_string());
         return;
     }
 
-    let grid_info_res = get_info_from_gridname(filename.to_owned());
-
-    if grid_info_res.is_err() {
-        let err = grid_info_res.err().unwrap();
-        let message = format!(
-            "Skipping Grid Info for {}. Error: {}",
-            filename,
-            err.to_string()
-        );
-
-        logger::log_core(app_handle, &message, 1);
+    let Some((app_id, grid_type, _)) = parse_grid_name(filename) else {
+        logger::log_core(app_handle, &format!("Skipping {}.", filename), 1);
         return;
-    }
-
-    let (app_id, grid_type) = grid_info_res.unwrap();
+    };
 
     let grid_type_key = GRID_CACHE_TYPES.get(&grid_type);
     if grid_type_key.is_some()
@@ -115,7 +84,7 @@ async fn filter_grids_dir(
         let file_type = entry
             .file_type()
             .expect("Couldn't get grid cache dir entry's file type.");
-        let filename = entry.file_name().to_str().unwrap().to_string();
+        let filename = entry.file_name().to_string_lossy().to_string();
 
         if file_type.is_dir() {
             continue;
@@ -268,7 +237,7 @@ async fn filter_library_dir(
         let file_type = entry
             .file_type()
             .expect("Couldn't get library cache dir entry's file type.");
-        let filename = entry.file_name().to_str().unwrap().to_string();
+        let filename = entry.file_name().to_string_lossy().to_string();
 
         if file_type.is_dir() && steam_apps.contains_key(&filename) {
             let grid_info = steam_apps.get(&filename).unwrap();

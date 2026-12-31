@@ -115,17 +115,17 @@ export const GRID_DIMENSIONS: Record<string, GridDimensionsExtended> = {
 
 export const CLEAN_CONFLICT_GRID_DIMENSIONS: Record<string, Record<string, number>> = {
   widths: {
-    Capsule: 12.5,
+    capsule: 12.5,
     widecapsule: 17.5,
-    Hero: 36.625,
-    Logo: 18.75,
-    Icon: 16,
+    hero: 36.625,
+    logo: 18.75,
+    icon: 16,
   },
   heights: {
-    Capsule: 18.75,
+    capsule: 18.75,
     widecapsule: 8.375,
-    Hero: 13.125,
-    Logo: 12.5,
-    Icon: 16,
+    hero: 13.125,
+    logo: 12.5,
+    icon: 16,
   }
 }

@@ -18,6 +18,11 @@ export class SteamController {
   private static xmlParser = new XMLParser();
 
   /**
+   * The ids of all apps that belong to the user, including those that aren't shown because they have no grids.
+   */
+  static knownSteamAppIds: string[] = [];
+
+  /**
    * Caches the steam game logo configs.
    * @param logoConfigPaths The list of logoConfig paths.
    * ? Logging complete.
@@ -30,9 +35,12 @@ export class SteamController {
       const id = parseInt(fileName.substring(0, fileName.lastIndexOf(".")));
 
       if (!isNaN(id)) {
-        const contents = await fs.readTextFile(configPath);
-        const jsonContents = JSON.parse(contents);
-        if (jsonContents.logoPosition) configs[id.toString()] = jsonContents;
+        try {
+          const jsonContents = JSON.parse(await fs.readTextFile(configPath));
+          if (jsonContents?.logoPosition) configs[id.toString()] = jsonContents;
+        } catch (e: any) {
+          LogController.warn(`Skipping logo position of ${id}. Error: ${e?.message ?? e}`);
+        }
       }
     }
 
@@ -82,8 +90,7 @@ export class SteamController {
         
         return {
           appid: entry.appid,
-          // eslint-disable-next-line no-control-regex
-          name: typeof commonData.name === "string" ? commonData.name.replace(/[^\x00-\x7F]/g, "") : commonData.name.toString(),
+          name: commonData.name.toString().replace(/[®™©]/g, ""),
           gridInfo: {
             icon: commonData.icon ? (commonData.icon + ".jpg") : "",
             capsule: libraryAssets?.library_capsule?.image?.english ?? "",
@@ -107,13 +114,13 @@ export class SteamController {
    */
   private static async getGamesFromSteamAPI(bUserId: bigint): Promise<string[]> {
     const requestTimeout = get(requestTimeoutLength);
-    const res = await fetch(`http://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${get(steamKey)}&steamid=${bUserId}&format=json&include_appinfo=true&include_played_free_games=true`, {
+    const res = await fetch(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key=${get(steamKey)}&steamid=${bUserId}&format=json&include_appinfo=true&include_played_free_games=true`, {
       method: "GET",
       signal: AbortSignal.timeout(requestTimeout)
     });
 
     if (res.ok) {
-      return (await res.json()).response.games.map((game: any) => game.appid.toString());
+      return ((await res.json()).response?.games ?? []).map((game: any) => game.appid.toString());
     } else {
       const err = SteamController.xmlParser.parse(await res.text());
 
@@ -148,7 +155,11 @@ export class SteamController {
     
     // * Try loading games from the Steam API
     if (online && !needsSteamAPIKey) {
-      ids = await this.getGamesFromSteamAPI(bUserId);
+      try {
+        ids = await this.getGamesFromSteamAPI(bUserId);
+      } catch (e: any) {
+        LogController.warn(`Unable to reach the Steam API, using the localconfig.vdf instead. Error: ${e?.message ?? e}`);
+      }
       
       if (ids.length > 0) {
         LogController.log(`Loaded ${ids.length} games from Steam API.`);
@@ -156,8 +167,12 @@ export class SteamController {
     }
     
     DialogController.showProgressModal("Fetching games", "Loading games listed on your localconfig.vdf...");
-    const localConfigData = await this.filterByLocalConfig();
-    DialogController.hideProgressModal();
+    let localConfigData: Record<string, LocalConfigEntry>;
+    try {
+      localConfigData = await this.filterByLocalConfig();
+    } finally {
+      DialogController.hideProgressModal();
+    }
     
     // * Try loading games from the file system
     if (ids.length === 0) {
@@ -167,6 +182,8 @@ export class SteamController {
         LogController.log(`Loaded ${ids.length} games from localconfig.vdf.`);
       }
     }
+    
+    this.knownSteamAppIds = [ ...new Set([ ...ids, ...Object.keys(localConfigData) ]) ];
     
     const games = await SteamController.getGamesFromAppinfo(ids, localConfigData);
 
@@ -180,25 +197,31 @@ export class SteamController {
    */
   private static async getSteamAppsFromClient(): Promise<GameStruct[]> {
     DialogController.showProgressModal("Fetching Games", "Loading games from Steam Client...");
-    const apps = await CEFInjectionController.getApps()
 
-    if (apps) {
+    try {
+      const apps = await CEFInjectionController.getApps();
+
+      if (!Array.isArray(apps)) {
+        LogController.warn(`Failed to load games using Steam Client Injection.`);
+        return [];
+      }
       LogController.log(`Loaded ${apps.length} games from Steam Client Injection.`);
-    } else {
-      LogController.warn(`Failed to load games using Steam Client Injection.`);
-      return []
-    }
 
-    const filters = await CEFInjectionController.getFilterData()
-    
-    if (filters) {
-      LogController.log(`Loaded filter data from Steam Client Injection.`);
-      steamClientFilterData.set(filters);
-    }
-    
-    DialogController.hideProgressModal();
+      const filters = await CEFInjectionController.getFilterData();
+      
+      if (filters) {
+        LogController.log(`Loaded filter data from Steam Client Injection.`);
+        steamClientFilterData.set(filters);
+      }
 
-    return apps
+      this.knownSteamAppIds = apps.map((app) => app.appid.toString());
+      return apps;
+    } catch (e: any) {
+      LogController.warn(`Failed to load games using Steam Client Injection. Error: ${e?.message ?? e}`);
+      return [];
+    } finally {
+      DialogController.hideProgressModal();
+    }
   }
 
   /**
@@ -228,6 +251,7 @@ export class SteamController {
    */
   static async getUserApps(): Promise<void> {
     const userId = get(activeUserId);
+    this.knownSteamAppIds = [];
 
     const libraryCacheDir = await RustInterop.getLibraryCacheDirectory();
     if (libraryCacheDir.startsWith("DNE")) {
@@ -239,6 +263,9 @@ export class SteamController {
       RustInterop.readShortcutsVdf(userId.toString()),
       SteamController.getSteamApps(),
     ]);
+
+    // ? The user was switched while loading.
+    if (get(activeUserId) !== userId) return;
 
     originalSteamShortcuts.set(structuredClone(Object.values(shortcuts)));
     steamShortcuts.set(Object.values(shortcuts));

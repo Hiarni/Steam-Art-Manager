@@ -17,7 +17,7 @@
  */
 import { steamInstallPath } from "@stores/AppState";
 import { invoke } from "@tauri-apps/api/core";
-import type { ChangedPath, CleanConflict, GameStruct, LibraryCacheEntry, LocalConfigEntry, SteamClientFilterData, SteamShortcut, SteamUser } from "@types";
+import type { ChangedPath, CleanConflict, GameStruct, LibraryCacheEntry, LocalConfigEntry, SteamClientFilterData, SteamUser } from "@types";
 import { get } from "svelte/store";
 
 /**
@@ -237,31 +237,13 @@ export class RustInterop {
    * @param activeUserId The id of the active user.
    * @param currentArt The current changes.
    * @param originalArt The original art dictionary.
-   * @param shortcuts The list of shortcuts.
    * @param shortcutIcons The map of shortcutIds to updated icons.
    * @param changedLogoPositions The changed logo positions.
    * @param originalShortcutIcons The map of shortcutIds to original icons.
    * @returns A promise resolving to a string of serialized changed tuples.
    */
-  static async saveChanges(activeUserId: string, currentArt: Record<string, LibraryCacheEntry>, originalArt: Record<string, LibraryCacheEntry>, shortcuts: SteamShortcut[], shortcutIcons: Record<string, string>, originalShortcutIcons: Record<string, string>, changedLogoPositions: Record<string, string>): Promise<ChangedPath[] | { error: string }> {
-    const shortcutsObj = {
-      "shortcuts": { ...shortcuts }
-    }
-    const res = await invoke<string>("save_changes", { steamPath: RustInterop.steamPath, currentArt: JSON.stringify(currentArt), originalArt: JSON.stringify(originalArt), shortcutsStr: JSON.stringify(shortcutsObj), steamActiveUserId: activeUserId, shortcutIcons: shortcutIcons, originalShortcutIcons: originalShortcutIcons, changedLogoPositions: changedLogoPositions });
-    return JSON.parse(res);
-  }
-
-  /**
-   * Writes changes to the steam shortcuts.
-   * @param activeUserId The id of the active user.
-   * @param shortcuts The list of shortcuts.
-   * @returns A promise resolving to true if the write was successful.
-   */
-  static async writeShortcuts(activeUserId: string, shortcuts: SteamShortcut[]): Promise<boolean> {
-    const shortcutsObj = {
-      "shortcuts": { ...shortcuts }
-    }
-    const res = await invoke<string>("write_shortcuts", { steamPath: RustInterop.steamPath, shortcutsStr: JSON.stringify(shortcutsObj), steamActiveUserId: activeUserId });
+  static async saveChanges(activeUserId: string, currentArt: Record<string, LibraryCacheEntry>, originalArt: Record<string, LibraryCacheEntry>, shortcutIcons: Record<string, string>, originalShortcutIcons: Record<string, string>, changedLogoPositions: Record<string, string>): Promise<ChangedPath[] | { error: string }> {
+    const res = await invoke<string>("save_changes", { steamPath: RustInterop.steamPath, currentArt: JSON.stringify(currentArt), originalArt: JSON.stringify(originalArt), steamActiveUserId: activeUserId, shortcutIcons: shortcutIcons, originalShortcutIcons: originalShortcutIcons, changedLogoPositions: changedLogoPositions });
     return JSON.parse(res);
   }
 
@@ -300,7 +282,7 @@ export class RustInterop {
    * @param selectedGameIds The list of game ids to clean.
    * @returns A promise resolving to an array of CleanConflicts.
    */
-  static async cleanGrids(steamActiveUserId: string, preset: string, allAppids: string[], selectedGameIds: string[]): Promise<CleanConflict[]> {
+  static async cleanGrids(steamActiveUserId: string, preset: string, allAppids: string[], selectedGameIds: string[]): Promise<CleanConflict[] | { error: string }> {
     return JSON.parse(await invoke<string>("clean_grids", { steamPath: RustInterop.steamPath, steamActiveUserId: steamActiveUserId, preset: preset, allAppids: JSON.stringify(allAppids), selectedGameIds: JSON.stringify(selectedGameIds) }));
   }
 
@@ -329,7 +311,7 @@ export class RustInterop {
    * @returns True if the path is a valid steam install.
    */
   static async validateSteamPath(targetPath: string): Promise<boolean> {
-    return await invoke<boolean>("validate_steam_path", { targetPath: targetPath.toLowerCase() });
+    return await invoke<boolean>("validate_steam_path", { targetPath: targetPath });
   }
 
   /**
