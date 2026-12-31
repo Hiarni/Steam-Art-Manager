@@ -31,7 +31,7 @@ The files are attached to the [latest release](../../releases/latest):
 | Linux (Debian, Ubuntu) | `Steam.Art.Manager_…_amd64.deb` |
 | Linux (others) | Make `Steam.Art.Manager_…_amd64.AppImage` executable and start it |
 
-On startup the app asks GitHub whether there is a new version and shows what has changed. After you agree, it downloads and installs the version; unsigned or altered files are rejected. The `.deb` package only gets a link to the download page. *Skip* closes the message until the next start. Version 3.32.0 does not have this check yet, update from there once by hand.
+On startup the app asks GitHub whether there is a new version and shows what has changed, in the language of the app. After you agree, it downloads and installs the version; unsigned or altered files are rejected. The `.deb` package only gets a link to the download page. *Skip* closes the message until the next start. Version 3.32.0 does not have this check yet, update from there once by hand.
 
 ![Window with a new version and its changes](docs/update.png)
 
@@ -48,6 +48,7 @@ On startup the app asks GitHub whether there is a new version and shows what has
 - Clean out orphaned images
 - Refresh the icons of Steam entries in the Start menu
 - Dark or light theme, or matching your system
+- Interface in German or English, switchable without a restart
 
 ## Usage
 
@@ -125,9 +126,12 @@ If *Clean Grids* finds two images for the same game and art type, it shows both 
 | **App Types to Display** | Which kinds of Steam entries appear: games, demos, applications and betas. |
 | **Cache Selected Grids** | Remembers chosen images for *Show Selected Grids*. *Clear Cache* empties it. |
 | **Preview Grids by Default** | Clicking an image opens the preview instead of applying it right away. |
+| **Language** | German or English. *System* uses the language of your system. Applies right after saving. |
 | **Steam User** | Which Steam account on this PC the artwork is for. |
 | **Automatically Generate Logo Config** | Helps when Steam does not show custom logos. |
 | **Debug Mode** | Opens the developer tools for troubleshooting. |
+
+![Settings with the choice of language](docs/sprache.png)
 
 The folder button at the bottom opens the logs. Keys and settings stay on your PC, on Windows in `%APPDATA%\dev.tormak.steam-art-manager\settings.json`, on Linux in `~/.config/dev.tormak.steam-art-manager/settings.json`.
 

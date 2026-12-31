@@ -17,7 +17,7 @@ Für Windows und Linux · Bilder von SteamGridDB oder aus eigenen Dateien
 
 </div>
 
-![Hauptfenster mit Spielen links und Bildern von SteamGridDB rechts](docs/hauptfenster.png)
+![Hauptfenster mit Spielen links und Bildern von SteamGridDB rechts](docs/de/hauptfenster.png)
 
 *Alle Bilder zeigen erfundene Spiele.*
 
@@ -31,9 +31,9 @@ Die Dateien liegen beim [neuesten Release](../../releases/latest):
 | Linux (Debian, Ubuntu) | `Steam.Art.Manager_…_amd64.deb` |
 | Linux (andere) | `Steam.Art.Manager_…_amd64.AppImage` ausführbar machen und starten |
 
-Beim Start fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und zeigt, was sich geändert hat. Nach deiner Zustimmung lädt und installiert es sie; unsignierte oder veränderte Dateien werden abgelehnt. Beim `.deb`-Paket öffnet es nur die Download-Seite. *Skip* schließt die Meldung bis zum nächsten Start. Version 3.32.0 hat diese Suche noch nicht, von dort einmal von Hand aktualisieren.
+Beim Start fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und zeigt in der Sprache des Programms, was sich geändert hat. Nach deiner Zustimmung lädt und installiert es sie; unsignierte oder veränderte Dateien werden abgelehnt. Beim `.deb`-Paket öffnet es nur die Download-Seite. *Überspringen* schließt die Meldung bis zum nächsten Start. Version 3.32.0 hat diese Suche noch nicht, von dort einmal von Hand aktualisieren.
 
-![Fenster mit einer neuen Version und ihren Änderungen](docs/update.png)
+![Fenster mit einer neuen Version und ihren Änderungen](docs/de/update.png)
 
 ## Was das Programm kann
 
@@ -48,86 +48,90 @@ Beim Start fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und
 - Verwaiste Bilder aufräumen
 - Icons der Steam-Einträge im Startmenü erneuern
 - Dunkles oder helles Design, auf Wunsch passend zum System
+- Oberfläche auf Deutsch oder Englisch, umschaltbar ohne Neustart
 
 ## Benutzung
 
 1. Programm starten und in den Einstellungen den SteamGridDB-Schlüssel eintragen (siehe [Einstellungen](#einstellungen)).
-2. Unter *Games* ein Spiel wählen, oben zwischen *Steam* und *Non Steam* wechseln.
-3. Unter *Grids* mit *Type* die Bildart wählen und ein Bild anklicken. Die Auswahl gilt erst nach dem Speichern, du kannst also viele Spiele auf einmal bearbeiten.
-4. Unten auf *Save* klicken. *Cancel* verwirft alle Änderungen. Bevor das Programm Nicht-Steam-Verknüpfungen ändert, sichert es deren Datei als `shortcuts.vdf.bak`.
+2. Unter *Spiele* ein Spiel wählen, oben zwischen *Steam* und *Nicht-Steam* wechseln.
+3. Unter *Bilder* mit *Bildart* die Art wählen und ein Bild anklicken. Die Auswahl gilt erst nach dem Speichern, du kannst also viele Spiele auf einmal bearbeiten.
+4. Unten auf *Speichern* klicken. *Abbrechen* verwirft alle Änderungen. Bevor das Programm Nicht-Steam-Verknüpfungen ändert, sichert es deren Datei als `shortcuts.vdf.bak`.
 
-Ohne Internet startet das Programm auf Wunsch offline. *Go Online* unten verbindet wieder mit SteamGridDB.
+Ohne Internet startet das Programm auf Wunsch offline. *Online gehen* unten verbindet wieder mit SteamGridDB.
 
 ### Spiele finden
 
-![Liste der Spiele, sortiert nach Spielzeit, mit offenem Filtermenü](docs/filter.png)
+![Liste der Spiele, sortiert nach Spielzeit, mit offenem Filtermenü](docs/de/filter.png)
 
-- **Ansicht:** als Kacheln oder als Liste, die Bilder klein, mittel oder groß (*Grid Size*).
+- **Ansicht:** als Kacheln oder als Liste, die Bilder klein, mittel oder groß (*Bildgröße*).
 - **Suchen:** nach Name oder App-ID. `Strg+F` springt ins Suchfeld.
 - **Sortieren:** alphabetisch, nach letztem Start oder nach Spielzeit.
-- **Einschränken** (*Restrict Games*): nur installierte Spiele, nur Spiele ohne Bild der gewählten Art, ausgeblendete mitzeigen.
+- **Einschränken** (*Spiele einschränken*): nur installierte Spiele, nur Spiele ohne Bild der gewählten Art, ausgeblendete mitzeigen.
 - **Ausblenden:** über das Auge auf dem Spiel. Das gilt nur in diesem Programm, nicht in Steam.
 
-Mit *Use Steam Client* kommen dazu:
+Mit *Steam-Client verwenden* kommen dazu:
 
 - **Filter:** Sammlungen, Shop-Kategorien, Shop-Tags, Bewertung, Familienfreigabe und die Einstufung für Steam Deck, Steam Frame, Steam Machine und SteamOS.
 - **Sortierung:** Kaufdatum, Erscheinungsdatum und Bewertung.
 
 ### Bilder aussuchen
 
-![Vorschau eines Hero-Bildes mit dem Ausschnitt, den Steam zeigt](docs/vorschau.png)
+![Vorschau eines Hero-Bildes mit dem Ausschnitt, den Steam zeigt](docs/de/vorschau.png)
 
-- **Filter für SteamGridDB:** Links unter *Options* wählst du je Bildart Stil, Maße, Dateiformat, statisch oder animiert und Inhalte wie *Adult Content*.
-- **Vorschau** (*View Grid*): zeigt das Bild groß, dazu Autor, Stil, Maße und Notizen. Bei Hero-Bildern blendet *Show Steam Cropping* ein, welcher Teil in Steam immer zu sehen ist.
-- **Falsches Spiel gefunden:** unter *Browsing* einen anderen Treffer wählen oder mit *Customize Search* selbst suchen.
+- **Filter für SteamGridDB:** Links unter *Optionen* wählst du je Bildart Stil, Maße, Dateiformat, statisch oder animiert und Inhalte wie *Nicht jugendfrei*.
+- **Vorschau** (*Bild ansehen*): zeigt das Bild groß, dazu Autor, Stil, Maße und Notizen. Bei Hero-Bildern blendet *Steam-Ausschnitt zeigen* ein, welcher Teil in Steam immer zu sehen ist.
+- **Falsches Spiel gefunden:** unter *Spiel* einen anderen Treffer wählen oder mit *Suche anpassen* selbst suchen.
 
-Weitere Funktionen stehen im Menü *Grid Options* über den Bildern:
+Weitere Funktionen stehen im Menü *Bildoptionen* über den Bildern:
 
-- **Upload Local Art:** eine eigene Datei nehmen (JPG, PNG, WebP, ICO, GIF oder WebM).
-- **View Original Grids:** die Originalbilder von Steam (alle außer dem Icon) ansehen und einzeln wieder einsetzen.
-- **Set Logo Position:** Breite, Höhe und Platz des Logos auf dem Hero-Bild einstellen.
-- **Show Selected Grids:** nur Bilder zeigen, die du für dieses Spiel schon einmal gewählt hast. Dafür muss *Cache Selected Grids* an sein.
+- **Eigenes Bild nehmen:** eine eigene Datei nehmen (JPG, PNG, WebP, ICO, GIF oder WebM).
+- **Originalbilder ansehen:** die Originalbilder von Steam (alle außer dem Icon) ansehen und einzeln wieder einsetzen.
+- **Logo-Position festlegen:** Breite, Höhe und Platz des Logos auf dem Hero-Bild einstellen.
+- **Gewählte Bilder zeigen:** nur Bilder zeigen, die du für dieses Spiel schon einmal gewählt hast. Dafür muss *Gewählte Bilder merken* an sein.
 
-![Logo-Position auf dem Hero-Bild einstellen](docs/position.png)
+![Logo-Position auf dem Hero-Bild einstellen](docs/de/position.png)
 
-Jedes Spiel hat eigene Knöpfe: *Grids* zeigt alle fünf Bilder, die es gerade hat, *Clear Art* entfernt alle eigenen Bilder des Spiels und *Discard Changes* verwirft nur die Änderungen an diesem Spiel.
+Jedes Spiel hat eigene Knöpfe: *Bilder ansehen* zeigt alle fünf Bilder, die es gerade hat, *Bilder entfernen* entfernt alle eigenen Bilder des Spiels und *Änderungen verwerfen* verwirft nur die Änderungen an diesem Spiel.
 
-![Alle aktuellen Bilder eines Spiels](docs/bilder.png)
+![Alle aktuellen Bilder eines Spiels](docs/de/bilder.png)
 
 ### Werkzeuge
 
-![Fenster Tools mit sechs Werkzeugen](docs/werkzeuge.png)
+![Fenster Werkzeuge mit sechs Werkzeugen](docs/de/werkzeuge.png)
 
 Die Knöpfe zeigen nur Symbole, der Name erscheint beim Darüberfahren. In dieser Reihenfolge:
 
-- **Export / Import:** alle Bilder in eine ZIP-Datei sichern oder aus ihr wiederherstellen.
-- **Batch Apply:** für alle ausgewählten Spiele das erste passende Bild von SteamGridDB setzen, für die gewählte Bildart oder mit *All Grid Types* für alle fünf. Braucht Internet und den SteamGridDB-Schlüssel.
-- **Manage Manual Games:** Steam-Spiele hinzufügen, die das Programm nicht von selbst findet, per Suche oder von Hand. Sie werden bei jedem Start mitgeladen.
-- **Clean Grids:** Bilder entfernen, die zu keinem Spiel mehr gehören, etwa von Demos oder gelöschten Verknüpfungen. Mit *Custom* wählst du die Spiele selbst.
-- **Update Game Tiles:** die Icons vorhandener Steam-Einträge im Startmenü an deine geänderten Icons anpassen.
+- **Exportieren / Importieren:** alle Bilder in eine ZIP-Datei sichern oder aus ihr wiederherstellen.
+- **Auf einmal setzen:** für alle ausgewählten Spiele das erste passende Bild von SteamGridDB setzen, für die gewählte Bildart oder mit *Alle Bildarten* für alle fünf. Braucht Internet und den SteamGridDB-Schlüssel.
+- **Manuelle Spiele verwalten:** Steam-Spiele hinzufügen, die das Programm nicht von selbst findet, per Suche oder von Hand. Sie werden bei jedem Start mitgeladen.
+- **Bilder aufräumen:** Bilder entfernen, die zu keinem Spiel mehr gehören, etwa von Demos oder gelöschten Verknüpfungen. Mit *Individuell* wählst du die Spiele selbst.
+- **Startmenü-Icons erneuern:** die Icons vorhandener Steam-Einträge im Startmenü an deine geänderten Icons anpassen.
 
-![Batch Apply mit Auswahl der Spiele](docs/stapel.png)
+![Capsules auf einmal setzen, mit Auswahl der Spiele](docs/de/stapel.png)
 
-Findet *Clean Grids* zwei Bilder für dasselbe Spiel und dieselbe Bildart, zeigt es beide und fragt, welches bleiben soll.
+Findet *Bilder aufräumen* zwei Bilder für dasselbe Spiel und dieselbe Bildart, zeigt es beide und fragt, welches bleiben soll.
 
-![Zwei Bilder für dasselbe Spiel, eines davon behalten](docs/aufraeumen.png)
+![Zwei Bilder für dasselbe Spiel, eines davon behalten](docs/de/aufraeumen.png)
 
 ### Einstellungen
 
-![Fenster Settings](docs/einstellungen.png)
+![Fenster Einstellungen](docs/de/einstellungen.png)
 
 | Einstellung | Wofür |
 |:--|:--|
-| **Steam Install Path** | Ordner der Steam-Installation. Nach einer Änderung das Programm neu starten. |
-| **SteamGrid Api Key** | Nötig, um Bilder von SteamGridDB zu sehen. Kostenlos: auf [SteamGridDB](https://www.steamgriddb.com) mit Steam anmelden, unter *Preferences → API* einen Schlüssel erzeugen und hier einfügen. |
-| **Steam Api key** | Freiwillig, für große Bibliotheken empfohlen. Lädt die Spiele schneller über die Steam-Web-API und zeigt auch als privat markierte. Schlüssel gibt es auf der [Steam-Schlüsselseite](https://steamcommunity.com/dev/apikey). |
-| **Use Steam Client** | Freiwillig und experimentell. Holt die Spiele direkt aus dem laufenden Steam-Client und schaltet weitere Filter und Sortierungen frei. Dafür startet das Programm Steam einmal mit Remote-Debugging neu; vorher alle Spiele beenden. |
-| **App Types to Display** | Welche Arten von Steam-Einträgen erscheinen: Spiele, Demos, Anwendungen und Betas. |
-| **Cache Selected Grids** | Merkt sich gewählte Bilder für *Show Selected Grids*. *Clear Cache* leert den Speicher. |
-| **Preview Grids by Default** | Ein Klick auf ein Bild öffnet die Vorschau, statt es gleich zu übernehmen. |
-| **Steam User** | Für welches Steam-Konto auf diesem PC die Bilder gelten. |
-| **Automatically Generate Logo Config** | Hilft, wenn Steam eigene Logos nicht anzeigt. |
-| **Debug Mode** | Öffnet die Entwicklerwerkzeuge zur Fehlersuche. |
+| **Steam-Ordner** | Ordner der Steam-Installation. Nach einer Änderung das Programm neu starten. |
+| **SteamGrid-API-Schlüssel** | Nötig, um Bilder von SteamGridDB zu sehen. Kostenlos: auf [SteamGridDB](https://www.steamgriddb.com) mit Steam anmelden, unter *Preferences → API* einen Schlüssel erzeugen und hier einfügen. |
+| **Steam-API-Schlüssel** | Freiwillig, für große Bibliotheken empfohlen. Lädt die Spiele schneller über die Steam-Web-API und zeigt auch als privat markierte. Schlüssel gibt es auf der [Steam-Schlüsselseite](https://steamcommunity.com/dev/apikey). |
+| **Steam-Client verwenden** | Freiwillig und experimentell. Holt die Spiele direkt aus dem laufenden Steam-Client und schaltet weitere Filter und Sortierungen frei. Dafür startet das Programm Steam einmal mit Remote-Debugging neu; vorher alle Spiele beenden. |
+| **Angezeigte App-Arten** | Welche Arten von Steam-Einträgen erscheinen: Spiele, Demos, Anwendungen und Betas. |
+| **Gewählte Bilder merken** | Merkt sich gewählte Bilder für *Gewählte Bilder zeigen*. *Speicher leeren* leert den Speicher. |
+| **Bilder zuerst in der Vorschau** | Ein Klick auf ein Bild öffnet die Vorschau, statt es gleich zu übernehmen. |
+| **Sprache** | Deutsch oder Englisch. *System* nimmt die Sprache deines Systems. Gilt sofort nach dem Speichern. |
+| **Steam-Konto** | Für welches Steam-Konto auf diesem PC die Bilder gelten. |
+| **Logo-Konfiguration automatisch erstellen** | Hilft, wenn Steam eigene Logos nicht anzeigt. |
+| **Fehlersuche** | Öffnet die Entwicklerwerkzeuge zur Fehlersuche. |
+
+![Einstellungen mit der Auswahl der Sprache](docs/de/sprache.png)
 
 Der Ordner-Knopf unten öffnet die Protokolle. Schlüssel und Einstellungen bleiben auf deinem PC, unter Windows in `%APPDATA%\dev.tormak.steam-art-manager\settings.json`, unter Linux in `~/.config/dev.tormak.steam-art-manager/settings.json`.
 

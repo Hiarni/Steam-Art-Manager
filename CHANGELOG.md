@@ -2,6 +2,22 @@
 
 # Changelog
 
+## 3.34.0
+
+- **Deutsche Oberfläche:** Das Programm gibt es jetzt auf Deutsch und Englisch. Es richtet sich nach der Sprache deines Systems, in den Einstellungen kannst du sie unter „Sprache“ umstellen, ohne Neustart.
+- **Update-Fenster auf Deutsch:** Die Änderungen einer neuen Version erscheinen in der Sprache des Programms.
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Steam-Art-Manager@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Dialoge-D946EF?style=flat-square" alt="Dialoge"></picture> | In den Spielelisten von „Auf einmal setzen“, „Startmenü-Icons erneuern“ und „Manuelle Spiele verwalten“ stehen die Überschriften wieder über ihren Spalten |
+
+</details>
+
 ## 3.33.0
 
 - **Update-Funktion:** Beim Start sucht das Programm nach einer neuen Version, zeigt die Änderungen und installiert sie nach deiner Zustimmung. Angenommen werden nur signierte Dateien.

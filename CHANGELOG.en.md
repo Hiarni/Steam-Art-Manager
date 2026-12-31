@@ -2,6 +2,22 @@
 
 # Changelog
 
+## 3.34.0
+
+- **German interface:** The app is now available in German and English. It follows the language of your system, you can change it under “Language” in the settings, without a restart.
+- **Update window in German:** The changes of a new version are shown in the language of the app.
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Steam-Art-Manager@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Dialogs-D946EF?style=flat-square" alt="Dialogs"></picture> | In the game lists of “Batch Apply”, “Update Start Menu Tiles” and “Manage Manual Games” the headings are above their columns again |
+
+</details>
+
 ## 3.33.0
 
 - **Update function:** On startup the app looks for a new version, shows what has changed and installs it after you agree. Only signed files are accepted.
