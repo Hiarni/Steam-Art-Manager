@@ -17,7 +17,7 @@
  */
 import { CEFInjectionController } from "@controllers";
 import { DEFAULT_SETTINGS } from "@models";
-import { activeUserId, appTypes, autoGenLogoPos, cacheSelectedGrids, customGameNames, dbFilters, debugMode, filterGridsBy, gamesSize, gridImageSize, gridsSize, gridType, hiddenGameIds, loadingSettings, manualSteamGames, needsSGDBAPIKey, needsSteamKey, onlyShowInstalled, onlyShowMissing, optionsSize, previewGridsOnClick, renderGamesInList, selectedCleanGridsPreset, selectedManualGamesAddMethod, showCachedGrids, showHidden, showInfoSnackbar, sortGridsBy, steamGridDBKey, steamInstallPath, steamKey, steamUsers, theme, useCEFInjection, userSelectedGrids } from "@stores/AppState";
+import { activeUserId, appTypes, autoGenLogoPos, cacheSelectedGrids, canSave, customGameNames, dbFilters, debugMode, filterGridsBy, gamesSize, gridImageSize, gridsSize, gridType, hiddenGameIds, loadingSettings, manualSteamGames, needsSGDBAPIKey, needsSteamKey, onlyShowInstalled, onlyShowMissing, optionsSize, previewGridsOnClick, renderGamesInList, selectedCleanGridsPreset, selectedManualGamesAddMethod, showCachedGrids, showHidden, showInfoSnackbar, sortGridsBy, steamGridDBKey, steamInstallPath, steamKey, steamUsers, theme, useCEFInjection, userSelectedGrids } from "@stores/AppState";
 import { path } from "@tauri-apps/api";
 import * as fs from "@tauri-apps/plugin-fs";
 import { exit } from "@tauri-apps/plugin-process";
@@ -87,6 +87,38 @@ export class SettingsController {
   }
 
   /**
+   * Reads a file. Other programs might lock it for a moment.
+   * The app is closed if it stays locked, since the defaults would replace the user's settings.
+   */
+  private static async readFile(filePath: string): Promise<string> {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        return await fs.readTextFile(filePath);
+      } catch (e: any) {
+        LogController.warn(`Failed to read ${filePath}. Error: ${e?.message ?? e}`);
+        // ? The file isn't locked, but contains something else than text.
+        if (`${e?.message ?? e}`.includes("UTF-8")) return "";
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+    }
+
+    await DialogController.message("Can't Read Your Settings", "ERROR", `Another program might be using ${filePath}. Please close it and start Steam Art Manager again.`, "Ok");
+    await exit(0);
+    return "";
+  }
+
+  /**
+   * Copies a file. The app works without the copy, so errors are only logged.
+   */
+  private static async copyFile(sourcePath: string, destPath: string): Promise<void> {
+    try {
+      await fs.copyFile(sourcePath, destPath);
+    } catch (e: any) {
+      LogController.warn(`Failed to copy ${sourcePath} to ${destPath}. Error: ${e?.message ?? e}`);
+    }
+  }
+
+  /**
    * Reads the settings. Falls back to the backup of the last start if the file is damaged.
    */
   private static async readSettings(): Promise<any> {
@@ -96,16 +128,20 @@ export class SettingsController {
     for (const filePath of [ settingsPath, backupPath ]) {
       if (!(await fs.exists(filePath))) continue;
 
-      try {
-        const settings = JSON.parse(await fs.readTextFile(filePath));
-        if (typeof settings !== "object" || settings === null) throw new Error("Not an object");
+      let settings: any;
+      const contents = await SettingsController.readFile(filePath);
 
-        if (filePath === settingsPath) await fs.copyFile(settingsPath, backupPath);
-        return settings;
+      try {
+        settings = JSON.parse(contents);
+        if (typeof settings !== "object" || settings === null) throw new Error("Not an object");
       } catch (e: any) {
-        LogController.error(`Failed to read ${filePath}. Error: ${e?.message ?? e}`);
-        if (filePath === settingsPath) await fs.copyFile(settingsPath, `${settingsPath}.damaged`);
+        LogController.error(`${filePath} is damaged. Error: ${e?.message ?? e}`);
+        if (filePath === settingsPath) await SettingsController.copyFile(settingsPath, `${settingsPath}.damaged`);
+        continue;
       }
+
+      if (filePath === settingsPath) await SettingsController.copyFile(settingsPath, backupPath);
+      return settings;
     }
 
     return {};
@@ -496,7 +532,7 @@ export class SettingsController {
             const shouldReloadGames = await DialogController.ask(
               "Steam Install Path Changed",
               "WARNING",
-              "A change to your Steam install path was detected, would you like to reload your games?",
+              `A change to your Steam install path was detected, would you like to reload your games?${get(canSave) ? " Your unsaved changes will be lost." : ""}`,
               "Yes",
               "No"
             );

@@ -4,6 +4,7 @@
     CEFInjectionController,
     DialogController,
     LogController,
+    RustInterop,
     SettingsController,
   } from "@controllers";
   import { isOverflowing } from "@directives";
@@ -15,6 +16,7 @@
     appTypes,
     autoGenLogoPos,
     cacheSelectedGrids,
+    canSave as hasUnsavedGrids,
     debugMode,
     filterGridsBy,
     loadingGames,
@@ -30,8 +32,6 @@
     useCEFInjection,
   } from "@stores/AppState";
   import { showSettingsModal } from "@stores/Modals";
-  import { appLogDir } from "@tauri-apps/api/path";
-  import * as shell from "@tauri-apps/plugin-shell";
   import { FilterMethods, SortMethods } from "@types";
   import { validateSteamPath } from "@utils";
   import { onDestroy, onMount } from "svelte";
@@ -60,7 +60,7 @@
       DialogController.ask(
         "Steam API Key Changed",
         "WARNING",
-        "Your Steam API key has been changed, would you like to reload your games?",
+        `Your Steam API key has been changed, would you like to reload your games?${$hasUnsavedGrids ? " Your unsaved changes will be lost." : ""}`,
         "Yes",
         "No",
       ).then((confirmed: boolean) => {
@@ -114,14 +114,17 @@
 
     await SettingsController.set("steamGridDbApiKey", steamGridKey);
 
-    if ($steamKey !== steamAPIKey) steamApiKeyChanged = true;
+    // ? The key belongs to the selected user, switching to them loads it.
+    if (selectedUserId === $activeUserId.toString()) {
+      if ($steamKey !== steamAPIKey) steamApiKeyChanged = true;
 
-    $steamKey = steamAPIKey;
-    $needsSteamKey = $steamKey === "";
+      $steamKey = steamAPIKey;
+      $needsSteamKey = $steamKey === "";
+    }
 
     const steamApiKeyMapSetting =
       SettingsController.get<Record<string, string>>("steamApiKeyMap");
-    steamApiKeyMapSetting[$activeUserId] = steamAPIKey;
+    steamApiKeyMapSetting[selectedUserId] = steamAPIKey;
     await SettingsController.set("steamApiKeyMap", steamApiKeyMapSetting);
 
     if (steamInstallLocation !== "") $steamInstallPath = steamInstallLocation;
@@ -203,8 +206,11 @@
    * Opens the app's log directory.
    */
   async function openLogDirectory() {
-    const logDir = await appLogDir();
-    shell.open("file://" + logDir);
+    try {
+      await RustInterop.openLogDirectory();
+    } catch (e: any) {
+      LogController.error(`Failed to open the log directory: ${e?.message ?? e}`);
+    }
   }
 
   onMount(() => {
@@ -335,6 +341,11 @@
             value={users && users.length > 0 ? selectedUserId : "placeholder"}
             onChange={(id) => {
               selectedUserId = id;
+              steamAPIKey =
+                SettingsController.get<Record<string, string>>(
+                  "steamApiKeyMap",
+                )[id] ?? "";
+              invalidFields.steamAPIKey = false;
               hasChanges = true;
             }}
           />
