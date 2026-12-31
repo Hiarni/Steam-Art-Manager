@@ -159,7 +159,10 @@ export class CacheController {
   private static async removeOldCaches(): Promise<void> {
     try {
       for (const entry of await fs.readDir(this.appCacheDirPath)) {
-        if (entry.name.startsWith("grids-old-")) await fs.remove(await path.join(this.appCacheDirPath, entry.name), { recursive: true });
+        if (!entry.name.startsWith("grids-old-")) continue;
+
+        const oldPath = await path.join(this.appCacheDirPath, entry.name);
+        await fs.remove(oldPath, { recursive: true }).catch((e: any) => LogController.warn(`Failed to remove ${oldPath}. Error: ${e?.message ?? e}`));
       }
     } catch (e: any) {
       LogController.warn(`Failed to remove old caches. Error: ${e?.message ?? e}`);

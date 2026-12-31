@@ -324,6 +324,7 @@ export const de: Record<string, string> = {
   "Failed to save your settings!": "Deine Einstellungen konnten nicht gespeichert werden!",
   "Would you like to reload your games to get the full list?": "Möchtest du deine Spiele neu laden, um die vollständige Liste zu bekommen?",
   "The list from the Steam API lacks games of your Steam family and free games that you have never played. Artwork of games that aren't listed or installed will be permanently deleted. Do you want to continue?": "In der Liste der Steam-API fehlen Spiele deiner Steam-Familie und kostenlose Spiele, die du nie gespielt hast. Bilder von Spielen, die weder in der Liste stehen noch installiert sind, werden endgültig gelöscht. Möchtest du fortfahren?",
+  "Steam's list of installed games can't be read, nothing was deleted": "Steams Liste der installierten Spiele ist nicht lesbar, es wurde nichts gelöscht",
   "Import successful": "Import erfolgreich",
   "Export failed.": "Export fehlgeschlagen.",
   "Your List of Games Might Be Incomplete": "Deine Spieleliste ist vielleicht unvollständig",

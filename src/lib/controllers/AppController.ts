@@ -761,8 +761,16 @@ export class AppController {
    * @param selectedGameIds The list of ids of games to delete grids for.
    */
   static async cleanDeadGrids(preset: "clean" | "custom", selectedGameIds: string[], ): Promise<void> {
+    if (AppController.isLoadingGames()) return;
+
     if (preset === "clean") {
       if (!AppController.areGamesLoaded()) return;
+
+      if (!SteamController.knowsInstalledApps) {
+        get(showErrorSnackbar)({ message: t("Steam's list of installed games can't be read, nothing was deleted") });
+        LogController.warn("Skipped cleaning, because the installed games are unknown.");
+        return;
+      }
 
       if (!SteamController.knowsAllApps) {
         const shouldContinue = await DialogController.ask(

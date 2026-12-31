@@ -231,11 +231,12 @@ pub async fn get_installed_appids(app_handle: AppHandle, steam_path: String) -> 
     if libraryfolders_path.as_path().exists() {
         logger::log_core(&app_handle, "libraryfolders.vdf exists, reading...", 0);
         let contents = fs::read_to_string(libraryfolders_path).unwrap_or_default();
-        let appids = read_installed_appids(&contents).unwrap_or_else(|| {
+        let appids = read_installed_appids(&contents);
+        if appids.is_none() {
             logger::log_core(&app_handle, "libraryfolders.vdf can't be read.", 1);
-            return Vec::new();
-        });
+        }
 
+        // ? It is null if the file can't be read.
         return json!(appids).to_string();
     } else {
         logger::log_core(&app_handle, "libraryfolders.vdf does not exist.", 0);

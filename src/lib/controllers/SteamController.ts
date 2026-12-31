@@ -39,6 +39,20 @@ export class SteamController {
   static usedSteamAPI = false;
 
   /**
+   * Whether the known apps include those that are installed.
+   */
+  static knowsInstalledApps = false;
+
+  /**
+   * Gets the ids of all installed apps. Remembers if Steam's list of them can't be read.
+   */
+  private static async getInstalledAppIds(): Promise<string[]> {
+    const installedAppIds = await RustInterop.getInstalledAppIds();
+    this.knowsInstalledApps = !!installedAppIds;
+    return installedAppIds ?? [];
+  }
+
+  /**
    * Gets the name of a shortcut. Other programs write the key in different ways.
    */
   static getShortcutName(shortcut: any): string {
@@ -106,7 +120,7 @@ export class SteamController {
    */
   private static async getGamesFromAppinfo(ids: string[], localConfigData: Record<string, LocalConfigEntry>): Promise<GameStruct[]> {
     // LogController.log("Loading games from appinfo.vdf...");
-    const installedAppIds: string[] = await RustInterop.getInstalledAppIds();
+    const installedAppIds: string[] = await SteamController.getInstalledAppIds();
 
     const vdf: AppInfoVdf = await RustInterop.readAppinfoVdf();
 
@@ -216,7 +230,7 @@ export class SteamController {
       }
     }
     
-    const installedAppIds = await RustInterop.getInstalledAppIds();
+    const installedAppIds = await SteamController.getInstalledAppIds();
 
     // ? The user could have been switched while loading, cleaning must not use the ids of someone else.
     if (get(activeUserId) === userId) {
@@ -255,7 +269,7 @@ export class SteamController {
       }
 
       const localConfigIds = Object.keys(await this.filterByLocalConfig());
-      const installedAppIds = await RustInterop.getInstalledAppIds();
+      const installedAppIds = await SteamController.getInstalledAppIds();
 
       if (get(activeUserId) === userId) {
         this.knownSteamAppIds = [ ...new Set([ ...apps.map((app) => app.appid.toString()), ...installedAppIds, ...localConfigIds ]) ];
