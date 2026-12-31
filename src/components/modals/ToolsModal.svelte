@@ -35,7 +35,7 @@
     if (!$canSave) return true;
 
     const shouldSave = await DialogController.ask(
-      t("Found in Progress Changes"),
+      "Found in Progress Changes",
       "WARNING",
       t(question),
       t("Yes"),
@@ -62,6 +62,15 @@
   }
 
   /**
+   * Wrapper function for handling when the Export action is selected.
+   */
+  async function onExportClick(): Promise<void> {
+    if (await ensureSaved(
+        "You need to save your changes before exporting. Would you like to save?",
+      )) await AppController.exportGrids();
+  }
+
+  /**
    * Opens Batch Apply if grids can be loaded.
    */
   function onBatchApplyClick(): void {
@@ -78,7 +87,7 @@
     {
       name: t("Export"),
       icon: Export,
-      onClick: AppController.exportGrids,
+      onClick: onExportClick,
     },
     {
       name: t("Import"),
