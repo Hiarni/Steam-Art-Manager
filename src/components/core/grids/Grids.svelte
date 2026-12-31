@@ -115,11 +115,11 @@
       title: t("Select your game art"),
       filters: [
         {
-          name: "images",
+          name: t("Images"),
           extensions: ["jpg", "png", "webp", "ico"],
         },
         {
-          name: "animated",
+          name: t("Animated"),
           extensions: ["gif", "webm"],
         },
       ],
@@ -233,7 +233,7 @@
             <DropDown
               label={t("Browsing")}
               options={availableSteamGridGames.map((game) =>
-                game.data === "None" ? { ...game, label: t("None") } : game,
+                game.data === "None" ? { ...game, label: t("No Game") } : game,
               )}
               width={"8.125rem"}
               bind:value={$selectedSteamGridGameId}
@@ -242,7 +242,7 @@
           {:else}
             <DropDown
               options={availableSteamGridGames.map((game) =>
-                game.data === "None" ? { ...game, label: t("None") } : game,
+                game.data === "None" ? { ...game, label: t("No Game") } : game,
               )}
               width={"12.5rem"}
               bind:value={$selectedSteamGridGameId}

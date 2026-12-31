@@ -131,7 +131,7 @@
               >
                 <img
                   src={fileAPath}
-                  alt="Option 1"
+                  alt={t("Option {0}", 1)}
                   style="max-width: {CLEAN_CONFLICT_GRID_DIMENSIONS.widths[
                     conflictGridType
                   ]}rem; max-height: {CLEAN_CONFLICT_GRID_DIMENSIONS.heights[
@@ -160,7 +160,7 @@
               >
                 <img
                   src={fileBPath}
-                  alt="Option 2"
+                  alt={t("Option {0}", 2)}
                   style="max-width: {CLEAN_CONFLICT_GRID_DIMENSIONS.widths[
                     conflictGridType
                   ]}rem; max-height: {CLEAN_CONFLICT_GRID_DIMENSIONS.heights[

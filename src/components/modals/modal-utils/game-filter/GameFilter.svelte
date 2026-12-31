@@ -43,7 +43,7 @@
     Platforms,
   ).map((platform) => {
     return {
-      label: platform,
+      label: t(platform),
       data: platform,
     };
   });
