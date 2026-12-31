@@ -3,7 +3,7 @@
   import { AppController } from "@controllers";
   import { Cog, GitHub, Info, Refresh, Wrench } from "@icons";
   import { Button, IconButton } from "@interactables";
-  import { canSave, isOnline } from "@stores/AppState";
+  import { canSave, isOnline, loadingSettings } from "@stores/AppState";
   import {
     showInfoModal,
     showSettingsModal,
@@ -71,6 +71,7 @@
       onClick={() => {
         $showSettingsModal = true;
       }}
+      disabled={$loadingSettings}
     >
       <Cog style="height: 0.75rem; width: 0.75rem;" />
     </IconButton>
