@@ -388,7 +388,10 @@ export class SettingsController {
     steamUsers.set(cleanedUsers);
 
     const usersList = Object.values(cleanedUsers);
-    const activeUser = usersList.find((user) => user.MostRecent === "1") ?? usersList[0];
+    const savedUserId = SettingsController.settings.steamUserId;
+    SettingsController.oldValues["steamUserId"] = savedUserId;
+    // ? The saved user might have been removed from Steam.
+    const activeUser = usersList.find((user) => user.id32 === savedUserId) ?? usersList.find((user) => user.MostRecent === "1") ?? usersList[0];
     activeUserId.set(parseInt(activeUser.id32));
 
     return activeUser.id32;

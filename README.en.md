@@ -130,7 +130,7 @@ If *Clean Grids* finds two images for the same game and art type, it shows both 
 | **Cache Selected Grids** | Remembers chosen images for *Show Selected Grids*. *Clear Cache* empties it. |
 | **Preview Grids by Default** | Clicking an image opens the preview instead of applying it right away. |
 | **Language** | German or English. *System* uses the language of your system. Applies right after saving. |
-| **Steam User** | Which Steam account on this PC the artwork is for. |
+| **Steam User** | Which Steam account on this PC the artwork is for. The choice is kept after a restart. |
 | **Automatically Generate Logo Config** | Helps when Steam does not show custom logos. |
 | **Debug Mode** | Opens the developer tools for troubleshooting. |
 

@@ -39,6 +39,7 @@ export type Settings = {
   shownShortcutPrompt: boolean,
   steamGridDbApiKey: string,
   steamApiKeyMap: Record<string, string>,
+  steamUserId: string,
 
   hiddenGameIds: number[],
   manualSteamGames: GameStruct[],

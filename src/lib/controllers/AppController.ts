@@ -927,6 +927,7 @@ export class AppController {
         canSave.set(false);
 
         activeUserId.set(parseInt(userId));
+        SettingsController.set("steamUserId", userId);
         selectedGameAppId.set("");
 
         // ? The previous user's data must never be saved for the new user.

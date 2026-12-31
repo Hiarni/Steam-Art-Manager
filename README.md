@@ -130,7 +130,7 @@ Findet *Bilder aufräumen* zwei Bilder für dasselbe Spiel und dieselbe Bildart,
 | **Gewählte Bilder merken** | Merkt sich gewählte Bilder für *Gewählte Bilder zeigen*. *Speicher leeren* leert den Speicher. |
 | **Bilder zuerst in der Vorschau** | Ein Klick auf ein Bild öffnet die Vorschau, statt es gleich zu übernehmen. |
 | **Sprache** | Deutsch oder Englisch. *System* nimmt die Sprache deines Systems. Gilt sofort nach dem Speichern. |
-| **Steam-Konto** | Für welches Steam-Konto auf diesem PC die Bilder gelten. |
+| **Steam-Konto** | Für welches Steam-Konto auf diesem PC die Bilder gelten. Die Auswahl bleibt nach einem Neustart erhalten. |
 | **Logo-Konfiguration automatisch erstellen** | Hilft, wenn Steam eigene Logos nicht anzeigt. |
 | **Fehlersuche** | Öffnet die Entwicklerwerkzeuge zur Fehlersuche. |
 

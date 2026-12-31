@@ -163,6 +163,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shownShortcutPrompt: false,
   steamGridDbApiKey: "",
   steamApiKeyMap: {},
+  steamUserId: "",
 
   hiddenGameIds: [],
   manualSteamGames: [],
