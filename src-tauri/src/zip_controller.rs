@@ -309,6 +309,14 @@ fn set_grids_from_zip(
     let mut staged: Vec<(String, String, String)> = Vec::new();
     let mut result = ImportResult::default();
 
+    // ? They are left behind if the app is closed during an import.
+    for entry in read_dir(grids_dir_path)?.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.strip_suffix(".sarm-tmp").and_then(parse_grid_name).is_some() {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+
     match stage_grids(grids_dir_path, zip_file_path, name_id_map, &mut staged) {
         Ok(num_skipped) => result.num_skipped = num_skipped,
         Err(err) => {
@@ -672,6 +680,7 @@ mod tests {
         let dir = test_dir("broken");
         let grids = dir.join("other");
         fs::write(grids.join("10p.png"), "old").unwrap();
+        fs::write(grids.join("9p.png.sarm-tmp"), "left over").unwrap();
         let zip_path = dir.join("import.zip");
         let mut writer = zip::ZipWriter::new(File::create(&zip_path).unwrap());
         let options =
