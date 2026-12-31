@@ -13,45 +13,121 @@ For Windows and Linux · artwork from SteamGridDB or your own files
 ![Rust](https://img.shields.io/badge/Rust-Backend-dea584?logo=rust&logoColor=white)
 ![License](https://img.shields.io/badge/License-GPL--3.0-f5a623)
 
-[**Changelog**](CHANGELOG.md)
+[**Download**](../../releases/latest) · [**Changelog**](CHANGELOG.md)
 
 </div>
 
-![Main window of Steam Art Manager](./public/progress-images/v3.20.0/final-ui_v3.20.0.png)
+![Main window with games on the left and SteamGridDB artwork on the right](docs/hauptfenster.png)
+
+*All pictures show made-up games.*
+
+## Installation
+
+The files are attached to the [latest release](../../releases/latest):
+
+| System | File |
+|:--|:--|
+| Windows | Run `Steam.Art.Manager_…_x64_en-US.msi`. It is about 290 MB because WebView2 is included for installing without internet. |
+| Linux (Debian, Ubuntu) | `Steam.Art.Manager_…_amd64.deb` |
+| Linux (others) | Make `Steam.Art.Manager_…_amd64.AppImage` executable and start it |
+
+The app does not look for updates on its own. New versions are only available here.
 
 ## What it does
 
 - Set artwork for Steam games and non-Steam shortcuts: Capsule, Wide Capsule, Hero, Logo and Icon
-- Browse and apply matching artwork from [SteamGridDB](https://www.steamgriddb.com) or upload your own files
-- Set the logo position on the hero image
-- Filter and sort your games, with the Steam client also by Deck compatibility, Family Sharing and more
+- Browse and apply matching artwork from [SteamGridDB](https://www.steamgriddb.com) or use your own files, animated ones too
+- Preview artwork in large first, hero images with the area Steam actually shows
+- Set the position and size of the logo on the hero image
+- View the original Steam artwork and put it back
+- Show games as tiles or as a list, search, filter, sort and hide them
+- Set artwork for many games at once
 - Back up all artwork to a zip and restore it
 - Clean out orphaned images
-- Refresh the tiles of Start menu and desktop shortcuts
+- Refresh the icons of Steam entries in the Start menu
+- Dark or light theme, or matching your system
 
 ## Usage
 
-1. Start the app and wait for your games to load.
-2. Pick a game and choose an image for each art type, or use "Upload Local Art" for a file of your own. Your choices stay in memory until you save, so you can edit many games at once.
-3. Save your changes.
+1. Start the app and enter your SteamGridDB key in the settings (see [Settings](#settings)).
+2. Pick a game under *Games*; switch between *Steam* and *Non Steam* at the top.
+3. Under *Grids*, choose the art type with *Type* and click an image. Nothing is applied until you save, so you can edit many games at once.
+4. Click *Save* at the bottom. *Cancel* discards all changes.
 
-### Settings
+Without internet the app can start offline if you want. *Go Online* at the bottom reconnects to SteamGridDB.
 
-| Setting | What it is for |
-|:--|:--|
-| **SteamGrid Api Key** | Needed to see artwork from SteamGridDB. Free: sign in to [SteamGridDB](https://www.steamgriddb.com) with Steam, create a key under *Preferences → API* and paste it here. |
-| **Steam Api key** | Optional. Loads your games faster through the Steam Web API. Get a key on the [Steam key page](https://steamcommunity.com/dev/apikey). |
-| **Use Steam Client** | Optional. Reads your games straight from the running Steam client and unlocks more filters. The app restarts Steam once with remote debugging for this; close all games first. |
+### Finding games
+
+![List of games sorted by playtime with the filter menu open](docs/filter.png)
+
+- **View:** as tiles or as a list, with small, medium or large images (*Grid Size*).
+- **Search:** by name or app ID. `Ctrl+F` jumps to the search field.
+- **Sort:** alphabetically, by last played or by playtime.
+- **Restrict** (*Restrict Games*): installed games only, only games without an image of the chosen type, include hidden games.
+- **Hide:** with the eye on a game. This only applies in this app, not in Steam.
+
+*Use Steam Client* adds:
+
+- **Filters:** collections, store categories, store tags, review score, Family Sharing and the compatibility rating for Steam Deck, Steam Frame, Steam Machine and SteamOS.
+- **Sorting:** purchase date, release date and review score.
+
+### Choosing artwork
+
+![Preview of a hero image with the area Steam shows](docs/vorschau.png)
+
+- **SteamGridDB filters:** under *Options* on the left you choose style, dimensions, file format, static or animated, and content such as *Adult Content* for each art type.
+- **Preview** (*View Grid*): shows the image in large with author, style, dimensions and notes. For hero images, *Show Steam Cropping* marks the part that is always visible in Steam.
+- **Wrong game found:** pick another match under *Browsing* or search yourself with *Customize Search*.
+
+More functions are in the *Grid Options* menu above the images:
+
+- **Upload Local Art:** use a file of your own (JPG, PNG, WebP, ICO, GIF or WebM).
+- **View Original Grids:** view the original Steam artwork (all except the icon) and put single images back.
+- **Set Logo Position:** set width, height and place of the logo on the hero image.
+- **Show Selected Grids:** only show images you have picked for this game before. *Cache Selected Grids* must be on for this.
+
+![Setting the logo position on the hero image](docs/position.png)
+
+Every game has its own buttons: *Grids* shows all five images it has right now, *Clear Art* removes all your own images of that game and *Discard Changes* discards only the changes to that game.
+
+![All current images of a game](docs/bilder.png)
 
 ### Tools
 
-In the *Tools* window:
+![Tools window with six tools](docs/werkzeuge.png)
+
+The buttons only show symbols, the name appears when you hover over them. In this order:
 
 - **Export / Import:** back up all artwork to a zip file or restore it from one.
-- **Batch Apply:** set SteamGridDB artwork for many games at once.
-- **Manage Manual Games:** add Steam games the app does not find on its own. They are loaded on every start.
-- **Clean Grids:** remove images that no longer belong to any game. This happens when Steam changes the ID of a non-Steam shortcut.
-- **Update Game Tiles:** refresh the icons of Start menu and desktop shortcuts.
+- **Batch Apply:** set the first matching SteamGridDB image for all selected games, for the chosen art type or for all five with *All Grid Types*.
+- **Manage Manual Games:** add Steam games the app does not find on its own, by search or by hand. They are loaded on every start.
+- **Clean Grids:** remove images that no longer belong to any game, for example from demos or deleted shortcuts. With *Custom* you choose the games yourself.
+- **Update Game Tiles:** match the icons of existing Steam entries in the Start menu to the icons you changed.
+
+![Batch Apply with a selection of games](docs/stapel.png)
+
+If *Clean Grids* finds two images for the same game and art type, it shows both and asks which one to keep.
+
+![Two images for the same game, one of them is kept](docs/aufraeumen.png)
+
+### Settings
+
+![Settings window](docs/einstellungen.png)
+
+| Setting | What it is for |
+|:--|:--|
+| **Steam Install Path** | Folder of your Steam installation. Restart the app after changing it. |
+| **SteamGrid Api Key** | Needed to see artwork from SteamGridDB. Free: sign in to [SteamGridDB](https://www.steamgriddb.com) with Steam, create a key under *Preferences → API* and paste it here. |
+| **Steam Api key** | Optional, recommended for large libraries. Loads your games faster through the Steam Web API and includes games marked as private. Get a key on the [Steam key page](https://steamcommunity.com/dev/apikey). |
+| **Use Steam Client** | Optional and experimental. Reads your games straight from the running Steam client and unlocks more filters and sorting. The app restarts Steam once with remote debugging for this; close all games first. |
+| **App Types to Display** | Which kinds of Steam entries appear: games, demos, applications and betas. |
+| **Cache Selected Grids** | Remembers chosen images for *Show Selected Grids*. *Clear Cache* empties it. |
+| **Preview Grids by Default** | Clicking an image opens the preview instead of applying it right away. |
+| **Steam User** | Which Steam account on this PC the artwork is for. |
+| **Automatically Generate Logo Config** | Helps when Steam does not show custom logos. |
+| **Debug Mode** | Opens the developer tools for troubleshooting. |
+
+The folder button at the bottom opens the logs. Keys and settings stay on your PC, on Windows in `%APPDATA%\dev.tormak.steam-art-manager\settings.json`, on Linux in `~/.config/dev.tormak.steam-art-manager/settings.json`.
 
 ## Building
 
@@ -70,12 +146,9 @@ bun tauri build
 
 into `src-tauri/target/release/bundle/` (`msi` on Windows, `deb` and `AppImage` on Linux).
 
-> [!NOTE]
-> The built-in update check (`src-tauri/tauri.conf.json`, `plugins.updater`) still points to the releases of the original.
-
 ## Origin
 
-This repo is based on [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 by Travis Lane (Tormak). It is a separate continuation and not the official project. The changelog up to 3.31.0 comes from the original.
+This repo is based on [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 by Travis Lane (Tormak). It is a separate continuation and not the official project. The original's update check has been removed so it cannot replace this version. The changelog up to 3.31.0 comes from the original.
 
 The original credits these for help and reference: [doZenn](https://github.com/doZenn) (advice on SteamGridDB), [Steam ROM Manager](https://github.com/SteamGridDB/steam-rom-manager), [SteamGridDB Decky Plugin](https://github.com/SteamGridDB/decky-steamgriddb), [SGDBoop](https://github.com/SteamGridDB/SGDBoop) and [node-binary-vdf](https://github.com/cbartondock/node-binary-vdf).
 
