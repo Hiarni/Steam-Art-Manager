@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { Asterisk } from "@icons";
   import { TextInput } from "@interactables";
@@ -69,7 +70,7 @@
         <div
           class="tooltip-cont"
           use:AppController.tippy={{
-            content: "This setting is required",
+            content: t("This setting is required"),
             placement: "top",
             onShow: AppController.onTippyShow,
           }}
@@ -83,7 +84,7 @@
   </div>
   <div class="inputs">
     <TextInput
-      placeholder={"Your API key"}
+      placeholder={t("Your API key")}
       onInput={debouncedWrapper}
       width="13.75rem"
       bind:value
@@ -91,11 +92,11 @@
 
     {#if useValidator}
       {#if isValid}
-        <div class="valid-value">Valid api key</div>
+        <div class="valid-value">{t("Valid api key")}</div>
       {:else if value === "" && canBeEmpty}
-        <div class="warn-value">No api key provided</div>
+        <div class="warn-value">{t("No api key provided")}</div>
       {:else}
-        <div class="invalid-value">Not a valid api key!</div>
+        <div class="invalid-value">{t("Not a valid api key!")}</div>
       {/if}
     {/if}
   </div>
@@ -103,14 +104,14 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="description" onclick={clickListener}>
     <div class="part">
-      <b>Usage:</b><br />
+      <b>{t("Usage:")}</b><br />
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       {@html description}<br />
     </div>
 
     {#if notes !== ""}
       <div class="part">
-        <b>Notes:</b><br />
+        <b>{t("Notes:")}</b><br />
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
         {@html notes}
       </div>

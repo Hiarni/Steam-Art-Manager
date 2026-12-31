@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { More } from "@icons";
   import { open } from "@tauri-apps/plugin-dialog";
   import type { Placement } from "tippy.js";
@@ -27,7 +28,7 @@
    */
   async function onClick(): Promise<void> {
     const path = await open({
-      title: "Select your steam install",
+      title: t("Select your steam install"),
       directory: true,
       multiple: false,
     });

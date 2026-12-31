@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { CurrentGridImage } from "@layout";
   import {
     appLibraryCache,
@@ -59,7 +60,7 @@
 </script>
 
 <ModalBody
-  title={`Current Grids for ${game?.name}`}
+  title={t("Current Grids for {0}", game?.name ?? "")}
   {open}
   onClose={() => {
     open = false;

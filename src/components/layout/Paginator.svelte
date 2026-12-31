@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import {
     LeftChevron,
     LeftDoubleChevron,
@@ -42,10 +43,15 @@
 <div class="container" class:disabled>
   <div class="button-container">
     <div class="viewing-message">
-      Showing {Math.min(resultsStart + 1, totalResults)} to {resultsEnd} of {totalResults}
+      {t(
+        "Showing {0} to {1} of {2}",
+        Math.min(resultsStart + 1, totalResults),
+        resultsEnd,
+        totalResults,
+      )}
     </div>
     <IconButton
-      label="First Page"
+      label={t("First Page")}
       onClick={() => {
         currentPage = 0;
       }}
@@ -55,7 +61,7 @@
       <LeftDoubleChevron style="height: 1rem; width: 1rem;" />
     </IconButton>
     <IconButton
-      label="Previous"
+      label={t("Previous")}
       onClick={() => {
         currentPage--;
       }}
@@ -67,7 +73,7 @@
     <div class="pages">
       {#each currentPageRange as page, i}
         <IconButton
-          label={`Page ${page + 1}`}
+          label={t("Page {0}", page + 1)}
           onClick={() => {
             currentPage = page;
           }}
@@ -79,7 +85,7 @@
       {/each}
     </div>
     <IconButton
-      label="Next"
+      label={t("Next")}
       onClick={() => {
         currentPage++;
       }}
@@ -89,7 +95,7 @@
       <RightChevron style="height: 1rem; width: 1rem;" />
     </IconButton>
     <IconButton
-      label="Last Page"
+      label={t("Last Page")}
       onClick={() => {
         currentPage = finalPage - 1;
       }}

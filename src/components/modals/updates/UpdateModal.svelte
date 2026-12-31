@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getLocale, t } from "@i18n";
   import { open as openLink } from "@tauri-apps/plugin-shell";
   import MarkdownIt from "markdown-it";
 
@@ -22,14 +23,14 @@
   });
 
   let step: "changelog" | "download" | "restart" = $state("changelog");
-  let formattedDate = $state("No date provided");
+  let formattedDate = $state(t("No date provided"));
 
   let title = $derived(
     step === "changelog"
-      ? `Update v${$updateManifest?.version} is Available!`
+      ? t("Update v{0} is Available!", $updateManifest?.version ?? "")
       : step === "download"
-        ? `Downloading v${$updateManifest?.version}...`
-        : "Download Complete!",
+        ? t("Downloading v{0}...", $updateManifest?.version ?? "")
+        : t("Download Complete!"),
   );
 
   const stepHeight = {
@@ -85,7 +86,7 @@
       });
       step = "restart";
     } catch (e: any) {
-      $showErrorSnackbar({ message: "Failed to download update!" });
+      $showErrorSnackbar({ message: t("Failed to download update!") });
       step = "changelog";
     }
   }
@@ -100,7 +101,7 @@
       await RustInterop.installUpdate();
     } catch (e: any) {
       LogController.error(`Failed to install update: ${e?.message ?? e}`);
-      $showErrorSnackbar({ message: "Failed to install update!" });
+      $showErrorSnackbar({ message: t("Failed to install update!") });
       open = false;
     }
   }
@@ -119,7 +120,7 @@
         date = new Date(dateString);
       }
 
-      const lang = "en-US";
+      const lang = getLocale();
       const formatter = new Intl.DateTimeFormat(lang, {
         year: "numeric",
         month: "long",
@@ -145,14 +146,14 @@
   {#snippet body()}
     <div class="content" style:height="{stepHeight[step]}rem">
       <div class="info">
-        <UpdateField label="Release Date" value={formattedDate} />
+        <UpdateField label={t("Release Date")} value={formattedDate} />
         <UpdateField
-          label="Current Version"
-          value={$updateManifest?.currentVersion ?? "Not Found"}
+          label={t("Current Version")}
+          value={$updateManifest?.currentVersion ?? t("Not Found")}
         />
         <UpdateField
-          label="New Version"
-          value={$updateManifest?.version ?? "Not Found"}
+          label={t("New Version")}
+          value={$updateManifest?.version ?? t("Not Found")}
         />
       </div>
       {#if step === "changelog"}
@@ -165,7 +166,9 @@
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div class="release-notes" onclick={linkClick}>
               {@html mdIt.render(
-                $updateManifest?.notes || "No update details found",
+                (getLocale() === "de-DE" && $updateManifest?.notesDe) ||
+                  $updateManifest?.notes ||
+                  t("No update details found"),
               )}
             </div>
           </div>
@@ -178,9 +181,9 @@
         </div>
       {:else}
         <div class="complete-message" in:fade={{ duration: 300 }}>
-          Steam Art Manager needs to restart. Would you like to restart now?
+          {t("Steam Art Manager needs to restart. Would you like to restart now?")}
           {#if $canSave}
-            Your unsaved changes will be lost.
+            {t("Your unsaved changes will be lost.")}
           {/if}
         </div>
       {/if}
@@ -189,10 +192,10 @@
   {#snippet controls()}
     <div class="side">
       {#if step === "changelog"}
-        <Button label="Skip" onClick={ignoreUpdate} width="100%" />
+        <Button label={t("Skip")} onClick={ignoreUpdate} width="100%" />
       {:else if step === "restart"}
         <Button
-          label="No"
+          label={t("No")}
           onClick={() => {
             open = false;
           }}
@@ -204,13 +207,13 @@
       {#if step === "changelog"}
         <Button
           label={$updateManifest?.canInstall
-            ? "Download"
-            : "Open Download Page"}
+            ? t("Download")
+            : t("Open Download Page")}
           onClick={downloadUpdate}
           width="100%"
         />
       {:else if step === "restart"}
-        <Button label="Yes" onClick={installUpdate} width="100%" />
+        <Button label={t("Yes")} onClick={installUpdate} width="100%" />
       {/if}
     </div>
   {/snippet}

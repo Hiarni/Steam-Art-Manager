@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { CacheController } from "@controllers";
   import { Button, Toggle } from "@interactables";
   import {
@@ -9,7 +10,7 @@
     steamGames,
   } from "@stores/AppState";
   import { showBatchApplyModal, showBatchApplyProgress } from "@stores/Modals";
-  import { GridTypes } from "@types";
+  import { gridTypePlural } from "@utils";
   import ModalBody from "../modal-utils/ModalBody.svelte";
   import GameFilter from "../modal-utils/game-filter/GameFilter.svelte";
 
@@ -40,13 +41,13 @@
    * Cancels batch applying grids.
    */
   function cancel(): void {
-    $showInfoSnackbar({ message: "Cancelled Batch Apply." });
+    $showInfoSnackbar({ message: t("Cancelled Batch Apply.") });
     onClose();
   }
 </script>
 
 <ModalBody
-  title={`Batch Apply ${$gridType !== GridTypes.HERO ? $gridType : `${$gridType}e`}s`}
+  title={t("Batch Apply {0}", t(gridTypePlural($gridType)))}
   {open}
   onClose={() => {
     open = false;
@@ -57,10 +58,10 @@
     <div class="content">
       <div class="upper">
         <div class="info">
-          Choose the games you would like to batch apply grids to.
+          {t("Choose the games you would like to batch apply grids to.")}
         </div>
         <div class="toggle-container">
-          <Toggle label="All Grid Types" bind:value={allGridTypes} />
+          <Toggle label={t("All Grid Types")} bind:value={allGridTypes} />
         </div>
       </div>
       <GameFilter
@@ -71,9 +72,9 @@
     </div>
   {/snippet}
   {#snippet controls()}
-    <Button label="Cancel" onClick={cancel} width="47.5%" />
+    <Button label={t("Cancel")} onClick={cancel} width="47.5%" />
     <Button
-      label="Apply"
+      label={t("Apply")}
       onClick={batchApply}
       width="47.5%"
       disabled={selectedGameIds.length === 0}

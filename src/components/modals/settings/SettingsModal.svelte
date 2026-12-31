@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { language, t, type Language } from "@i18n";
   import {
     AppController,
     CEFInjectionController,
@@ -58,11 +59,14 @@
 
     if (steamApiKeyChanged) {
       DialogController.ask(
-        "Steam API Key Changed",
+        t("Steam API Key Changed"),
         "WARNING",
-        `Your Steam API key has been changed, would you like to reload your games?${$hasUnsavedGrids ? " Your unsaved changes will be lost." : ""}`,
-        "Yes",
-        "No",
+        t("Your Steam API key has been changed, would you like to reload your games?") +
+          ($hasUnsavedGrids
+            ? ` ${t("Your unsaved changes will be lost.")}`
+            : ""),
+        t("Yes"),
+        t("No"),
       ).then((confirmed: boolean) => {
         if (confirmed) {
           $loadingGames = true;
@@ -99,6 +103,7 @@
   let debugModeSetting = $state($debugMode);
   let cacheSelectedGridsSetting = $state($cacheSelectedGrids);
   let previewGridsOnClickSetting = $state($previewGridsOnClick);
+  let languageSetting = $state($language);
   let appTypesSetting = $state([...$appTypes]);
 
   let autoGenLogoPosSetting = $state($autoGenLogoPos);
@@ -171,8 +176,10 @@
     if (autoGenLogoPosSetting !== $autoGenLogoPos)
       $autoGenLogoPos = autoGenLogoPosSetting;
 
+    if (languageSetting !== $language) $language = languageSetting;
+
     LogController.log("Saved settings.");
-    $showInfoSnackbar({ message: "Settings saved!" });
+    $showInfoSnackbar({ message: t("Settings saved!") });
     hasChanges = false;
 
     onClose();
@@ -194,6 +201,7 @@
     cacheSelectedGridsSetting = $cacheSelectedGrids;
     previewGridsOnClickSetting = $previewGridsOnClick;
     autoGenLogoPosSetting = $autoGenLogoPos;
+    languageSetting = $language;
 
     LogController.log("Reverted settings.");
 
@@ -235,7 +243,7 @@
 </script>
 
 <ModalBody
-  title={"Settings"}
+  title={t("Settings")}
   {open}
   onClose={() => {
     open = false;
@@ -253,8 +261,8 @@
           style:width={overflowing ? "calc(100% - 0.5rem)" : "100%"}
         >
           <FilePathEntry
-            label="Steam Install Path"
-            description={"The root of your Steam installation. The default on Windows is <b>C:/Program Files (x86)/Steam</b> and <b>/home/deck/.steam/steam</b> on Linux. You must restart after changing this."}
+            label={t("Steam Install Path")}
+            description={t("The root of your Steam installation. The default on Windows is <b>C:/Program Files (x86)/Steam</b> and <b>/home/deck/.steam/steam</b> on Linux. You must restart after changing this.")}
             value={steamInstallLocation}
             onChange={(path, isValid) => {
               steamInstallLocation = path;
@@ -262,13 +270,13 @@
               hasChanges = true;
             }}
             useValidator
-            validPathMessage={"Path is a valid Steam install"}
+            validPathMessage={t("Path is a valid Steam install")}
             validator={validateSteamPath}
             required
           />
           <TextFieldEntry
-            label="SteamGrid Api Key"
-            description={'Needed to load art from SteamGridDB.com. To create one, go to <a href="https://www.steamgriddb.com">Steamgrid</a>, sign in and go to preferences, then API.'}
+            label={t("SteamGrid Api Key")}
+            description={t("Needed to load art from SteamGridDB.com. To create one, go to <a href=\"https://www.steamgriddb.com\">Steamgrid</a>, sign in and go to preferences, then API.")}
             value={steamGridKey}
             onChange={(value, isValid) => {
               steamGridKey = value;
@@ -278,9 +286,9 @@
             required
           />
           <TextFieldEntry
-            label="Steam Api key"
-            description={"Used to load your games using Steam's web API (It's much faster). To create one, go to Steam's <a href=\"https://steamcommunity.com/dev/apikey\">key registration</a> page, sign in and create an api key."}
-            notes={'Recommended for large libraries. It does <b>NOT</b> matter what domain you put in, It just needs to be a valid url. When in doubt do "http://YOUR_STEAM_USERNAME.com".'}
+            label={t("Steam Api key")}
+            description={t("Used to load your games using Steam's web API (It's much faster). To create one, go to Steam's <a href=\"https://steamcommunity.com/dev/apikey\">key registration</a> page, sign in and create an api key.")}
+            notes={t("Recommended for large libraries. It does <b>NOT</b> matter what domain you put in, It just needs to be a valid url. When in doubt do \"http://YOUR_STEAM_USERNAME.com\".")}
             value={steamAPIKey}
             onChange={(value, isValid) => {
               steamAPIKey = value;
@@ -290,8 +298,8 @@
             canBeEmpty
           />
           <ToggleFieldEntry
-            label="Use Steam Client"
-            description={"Use the Steam Client to fetch games and enable additional features such as extra filter modes and more."}
+            label={t("Use Steam Client")}
+            description={t("Use the Steam Client to fetch games and enable additional features such as extra filter modes and more.")}
             value={useCEFInjectionSetting}
             onChange={(value) => {
               useCEFInjectionSetting = value;
@@ -300,8 +308,8 @@
             experimental
           />
           <ChecklistArrayEntry
-            label="App Types to Display"
-            description={"Choose which app types SARM will display."}
+            label={t("App Types to Display")}
+            description={t("Choose which app types SARM will display.")}
             options={APP_TYPES}
             value={appTypesSetting}
             onChange={(value) => {
@@ -310,8 +318,8 @@
             }}
           />
           <ToggleFieldEntry
-            label="Cache Selected Grids"
-            description={"Enables saving previously selected grids."}
+            label={t("Cache Selected Grids")}
+            description={t("Enables saving previously selected grids.")}
             value={cacheSelectedGridsSetting}
             onChange={(value) => {
               cacheSelectedGridsSetting = value;
@@ -319,13 +327,13 @@
             }}
           >
             <Button
-              label="Clear Cache"
+              label={t("Clear Cache")}
               onClick={AppController.clearCachedGrids}
             />
           </ToggleFieldEntry>
           <ToggleFieldEntry
-            label="Preview Grids by Default"
-            description={"Switches clicking on a grid to open the preview window instead of applying it."}
+            label={t("Preview Grids by Default")}
+            description={t("Switches clicking on a grid to open the preview window instead of applying it.")}
             value={previewGridsOnClickSetting}
             onChange={(value) => {
               previewGridsOnClickSetting = value;
@@ -333,11 +341,25 @@
             }}
           />
           <DropdownEntry
-            label="Steam User"
-            description="Determines which Steam account to edit grids for."
+            label={t("Language")}
+            description={t("The language of Steam Art Manager.")}
+            options={[
+              { label: t("System"), data: "auto" },
+              { label: "English", data: "en" },
+              { label: "Deutsch", data: "de" },
+            ]}
+            value={languageSetting}
+            onChange={(value) => {
+              languageSetting = value as Language;
+              hasChanges = true;
+            }}
+          />
+          <DropdownEntry
+            label={t("Steam User")}
+            description={t("Determines which Steam account to edit grids for.")}
             options={users && users.length > 0
               ? users
-              : [{ label: "Loading...", data: "placeholder" }]}
+              : [{ label: t("Loading..."), data: "placeholder" }]}
             value={users && users.length > 0 ? selectedUserId : "placeholder"}
             onChange={(id) => {
               selectedUserId = id;
@@ -350,8 +372,8 @@
             }}
           />
           <ToggleFieldEntry
-            label="Automatically Generate Logo Config"
-            description={"Steam is bugged for some users and doesn't display custom logos unless the logo config is present. Check this if you're running into that issue."}
+            label={t("Automatically Generate Logo Config")}
+            description={t("Steam is bugged for some users and doesn't display custom logos unless the logo config is present. Check this if you're running into that issue.")}
             value={autoGenLogoPosSetting}
             onChange={(value) => {
               autoGenLogoPosSetting = value;
@@ -360,8 +382,8 @@
             steamBug
           />
           <ToggleFieldEntry
-            label="Debug Mode"
-            description={"Enables the inspect element window and automatically opens it on launch."}
+            label={t("Debug Mode")}
+            description={t("Enables the inspect element window and automatically opens it on launch.")}
             value={debugModeSetting}
             onChange={(value) => {
               debugModeSetting = value;
@@ -374,14 +396,14 @@
   {/snippet}
 
   {#snippet controls()}
-    <Button label="Cancel" onClick={cancel} width="46.5%" />
+    <Button label={t("Cancel")} onClick={cancel} width="46.5%" />
     <Button
-      label="Save Changes"
+      label={t("Save Changes")}
       onClick={saveSettings}
       width="46.5%"
       disabled={!canSave}
     />
-    <IconButton label="Open log directory" onClick={openLogDirectory}>
+    <IconButton label={t("Open log directory")} onClick={openLogDirectory}>
       <Folder style="height: 1rem; width: 1rem;" />
     </IconButton>
   {/snippet}

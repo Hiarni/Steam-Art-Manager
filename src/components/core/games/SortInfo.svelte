@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getLocale, t } from "@i18n";
   import { sortGridsBy } from "@stores/AppState";
   import {
     ExperimentalSortMethods,
@@ -17,14 +18,14 @@
       const asDate = new Date(0);
       asDate.setUTCSeconds(date);
 
-      return asDate.toLocaleDateString("en-US", {
+      return asDate.toLocaleDateString(getLocale(), {
         year: "numeric",
         month: "numeric",
         day: "numeric",
       });
     }
 
-    return "Unknown";
+    return t("Unknown");
   }
 
   function formatTime(time: number | undefined): string {
@@ -32,14 +33,21 @@
       const hours = time / 60;
 
       if (hours > 2) {
-        return `${hours.toFixed(1)} hours`;
+        return t(
+          "{0} hours",
+          hours.toLocaleString(getLocale(), {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+            useGrouping: false,
+          }),
+        );
       }
 
       const minutes = Math.round(time);
-      return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+      return t(minutes === 1 ? "{0} minute" : "{0} minutes", minutes);
     }
 
-    return "Never Played";
+    return t("Never Played");
   }
 
   function formatReviewScore(score: number | undefined): string {
@@ -47,7 +55,7 @@
       return `${score}%`;
     }
 
-    return "Unknown";
+    return t("Unknown");
   }
 </script>
 

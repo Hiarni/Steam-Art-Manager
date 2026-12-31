@@ -23,6 +23,7 @@
       "@models": ["./src/lib/models"],
       "@directives": ["./src/lib/directives"],
       "@utils": ["./src/lib/utils"],
+      "@i18n": ["./src/lib/i18n/i18n.svelte.ts"],
       "@icons": ["./src/components/icons"],
       "@components": ["./src/components"],
       "@types": ["./src/lib/types"]

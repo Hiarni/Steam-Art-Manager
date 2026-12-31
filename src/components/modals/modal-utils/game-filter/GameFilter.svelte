@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { Info } from "@icons";
   import { DropDown, Toggle } from "@interactables";
@@ -33,7 +34,7 @@
     nonSteamGames = [],
     selectedPlatform = "All",
     selectedGamesFilter = "All",
-    noGamesMessage = "No games matched the selected filters.",
+    noGamesMessage = t("No games matched the selected filters."),
   }: Props = $props();
 
   let allGames = $derived([...steamGames, ...nonSteamGames]);
@@ -47,13 +48,13 @@
     };
   });
   platforms.unshift({
-    label: "All",
+    label: t("All"),
     data: "All",
   });
 
   let gameFilters = [
-    { label: "All", data: "All" },
-    { label: "Missing", data: "Missing" },
+    { label: t("All"), data: "All" },
+    { label: t("Missing"), data: "Missing" },
   ];
 
   let gamesToFilter: GameStruct[] = $state([]);
@@ -130,10 +131,10 @@
     <div class="dropdowns">
       {#if showPlatforms}
         <DropDown
-          label="Platforms"
+          label={t("Platforms")}
           options={platforms}
           bind:value={selectedPlatform}
-          width="6.25rem"
+          width="7.5rem"
           onChange={(platform) => {
             onStateChange(
               platform,
@@ -147,7 +148,7 @@
       {/if}
       {#if showFilters}
         <DropDown
-          label="Filters"
+          label={t("Filters")}
           options={gameFilters}
           bind:value={selectedGamesFilter}
           width="6.25rem"
@@ -166,7 +167,7 @@
     <div class="dropdowns">
       <div class="toggles">
         <Toggle
-          label="Include Hidden"
+          label={t("Include Hidden")}
           bind:value={includeHidden}
           onChange={(value) => {
             onStateChange(
@@ -178,7 +179,7 @@
           }}
         />
         <Toggle
-          label="Installed Only"
+          label={t("Installed Only")}
           bind:value={installedOnly}
           onChange={(value) => {
             onStateChange(
@@ -197,15 +198,15 @@
       <div
         class="batch-icon"
         use:AppController.tippy={{
-          content: "Checked games will be included",
+          content: t("Checked games will be included"),
           placement: "left",
           onShow: AppController.onTippyShow,
         }}
       >
         <Info style="height: 0.75rem; width: 0.75rem;" />
       </div>
-      <div>Name</div>
-      <div style="margin-left: auto; margin-right: 3.5rem;">Platform</div>
+      <div>{t("Name")}</div>
+      <div style="margin-left: auto; margin-right: 3.5rem;">{t("Platform")}</div>
     {/snippet}
     {#snippet data()}
       <span class="entries">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { Image } from "@icons";
   import { LoadingSpinner } from "@layout";
   import { GridTypes } from "@types";
@@ -18,7 +19,7 @@
   <div class="loading-overlay" class:selected>
     <LoadingSpinner width="2.5rem" height="2.5rem" />
   </div>
-  <div class="label">{gridType}</div>
+  <div class="label">{t(gridType)}</div>
   <div
     class="img-cont"
     style="width: {CURRENT_GRID_DIMENSIONS.widths[
@@ -38,7 +39,7 @@
         >
           <img
             {src}
-            alt="{gridType} image."
+            alt={t(gridType)}
             style="max-width: {CURRENT_GRID_DIMENSIONS.widths[
               gridType
             ]}rem; max-height: {CURRENT_GRID_DIMENSIONS.heights[

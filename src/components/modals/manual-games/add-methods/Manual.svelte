@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { Button, NumberInput, TextInput } from "@interactables";
   import { showInfoSnackbar } from "@stores/AppState";
   import type { GameStruct } from "@types";
@@ -30,7 +31,7 @@
     });
     if (!wasAdded) return;
 
-    $showInfoSnackbar({ message: `Added ${gameName}!` });
+    $showInfoSnackbar({ message: t("Added {0}!", gameName) });
     gameName = "";
     appId = 0;
   }
@@ -39,28 +40,26 @@
    * Clears any user input.
    */
   function clear(): void {
-    $showInfoSnackbar({ message: "Cleared info." });
+    $showInfoSnackbar({ message: t("Cleared info.") });
     gameName = "";
     appId = 0;
   }
 </script>
 
 <div class="manual-add">
-  <TextInput placeholder={"Game Name"} bind:value={gameName} />
+  <TextInput placeholder={t("Game Name")} bind:value={gameName} />
   <div class="description">
-    The name of the game you're adding. Try to be as accurate as possible.
+    {t("The name of the game you're adding. Try to be as accurate as possible.")}
   </div>
-  <NumberInput label={"App Id"} bind:value={appId} />
+  <NumberInput label={t("App Id")} bind:value={appId} />
   <div class="description">
-    The appid of the game. You can find this by going to the game's steam page,
-    and looking at the number in the url, or looking up "what is the steam appid
-    for GAME_NAME".
+    {t("The appid of the game. You can find this by going to the game's steam page, and looking at the number in the url, or looking up \"what is the steam appid for GAME_NAME\".")}
   </div>
 
   <div class="buttons">
-    <Button label="Clear" onClick={clear} width="48.5%" />
+    <Button label={t("Clear")} onClick={clear} width="48.5%" />
     <Button
-      label="Add Game"
+      label={t("Add Game")}
       onClick={saveWrapper}
       width="48.5%"
       disabled={gameName === "" || appId === 0 || appId > MAX_APP_ID}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { Cog, GitHub, Info, Refresh, Wrench } from "@icons";
   import { Button, IconButton } from "@interactables";
@@ -18,7 +19,7 @@
   <div class="btns">
     {#if $canSave}
       <Button
-        label="Save"
+        label={t("Save")}
         padding="0.25rem 0.75rem"
         highlight
         onClick={async () => {
@@ -26,21 +27,21 @@
         }}
       />
       <Button
-        label="Cancel"
+        label={t("Cancel")}
         padding="0.25rem 0.75rem"
         onClick={AppController.discardChanges}
       />
     {/if}
     {#if !$isOnline}
       <Button
-        label="Go Online"
+        label={t("Go Online")}
         padding="0.25rem 0.75rem"
         onClick={AppController.tryGoOnline}
       />
     {/if}
 
     <IconButton
-      label="Info"
+      label={t("Info")}
       onClick={() => {
         $showInfoModal = true;
       }}
@@ -48,17 +49,17 @@
       <Info style="height: 0.75rem; width: 0.75rem;" />
     </IconButton>
     <IconButton
-      label="View on GitHub"
+      label={t("View on GitHub")}
       onClick={() => open("https://github.com/Hiarni/Steam-Art-Manager")}
       tooltipPosition="auto"
     >
       <GitHub style="height: 0.75rem; width: 0.75rem;" />
     </IconButton>
-    <IconButton label="Reload SARM" onClick={AppController.reload}>
+    <IconButton label={t("Reload SARM")} onClick={AppController.reload}>
       <Refresh style="height: 0.75rem; width: 0.75rem;" />
     </IconButton>
     <IconButton
-      label="Tools"
+      label={t("Tools")}
       onClick={() => {
         $showToolsModal = true;
       }}
@@ -66,7 +67,7 @@
       <Wrench style="height: 0.75rem; width: 0.75rem;" />
     </IconButton>
     <IconButton
-      label="Settings"
+      label={t("Settings")}
       onClick={() => {
         $showSettingsModal = true;
       }}

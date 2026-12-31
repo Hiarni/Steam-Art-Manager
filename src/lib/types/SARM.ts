@@ -109,6 +109,7 @@ export type UpdateInfo = {
   currentVersion: string,
   date: string | null,
   notes: string,
+  notesDe: string,
   pageUrl: string,
   canInstall: boolean
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { Button } from "@interactables";
   import { ProgressBar } from "@layout";
   import {
@@ -44,7 +45,7 @@
 </script>
 
 <ModalBody
-  title={"Batch Apply Progress"}
+  title={t("Batch Apply Progress")}
   {open}
   canClose={$batchApplyProgress === 100}
   onClose={() => {
@@ -61,14 +62,14 @@
           {onFinish}
         />
       </div>
-      <div class="info">{$batchApplyMessage}</div>
+      <div class="info">{t($batchApplyMessage)}</div>
     </div>
   {/snippet}
   {#snippet controls()}
     {#if $batchApplyProgress === 100}
-      <Button label="Close" onClick={closeAfterComplete} width="100%" />
+      <Button label={t("Close")} onClick={closeAfterComplete} width="100%" />
     {:else}
-      <Button label="Cancel" onClick={cancel} width="100%" />
+      <Button label={t("Cancel")} onClick={cancel} width="100%" />
     {/if}
   {/snippet}
 </ModalBody>

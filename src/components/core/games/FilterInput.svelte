@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { DropDown, SearchBar } from "@interactables";
   import { filterGridsBy, steamClientFilterData } from "@stores/AppState";
   import { ExperimentalFilterMethods, FilterMethods } from "@types";
@@ -26,15 +27,25 @@
     }
   }
 
-  const familySharingOptions = [
-    { label: "Either", data: "" },
-    { label: "Shared", data: "yes" },
-    { label: "Owned", data: "no" },
-  ];
+  /**
+   * Translates the labels of fixed options.
+   * @param options The options of a dropdown.
+   */
+  function translateLabels(
+    options: { label: string; data: string }[],
+  ): { label: string; data: string }[] {
+    return options.map(({ label, data }) => ({ label: t(label), data }));
+  }
+
+  const familySharingOptions = $derived([
+    { label: t("Either"), data: "" },
+    { label: t("Shared"), data: "yes" },
+    { label: t("Owned"), data: "no" },
+  ]);
 
   const collectionOptions = $derived([
     {
-      label: "Any",
+      label: t("Any"),
       data: "",
     },
     ...($steamClientFilterData?.collections ?? []).map((collection) => ({
@@ -45,18 +56,18 @@
 
   const storeCategoryOptions = $derived([
     {
-      label: "Any",
+      label: t("Any"),
       data: "",
     },
     ...Object.entries(STEAM_FEATURES_ID_MAP).map(([id, category]) => ({
-      label: category.display_name,
+      label: t(category.display_name),
       data: id.toString(),
     })),
   ]);
 
   const storeTags = $derived([
     {
-      label: "Any",
+      label: t("Any"),
       data: "",
     },
     ...Object.entries($steamClientFilterData?.tags ?? {}).map(([id, name]) => ({
@@ -72,7 +83,7 @@
   <!-- The query is reset when the filter changes, so the text has to go too. -->
   {#key $filterGridsBy}
     <SearchBar
-      label="Search Library"
+      label={t("Search Library")}
       {onChange}
       interval={800}
       bind:this={searchComponent}
@@ -96,28 +107,28 @@
   <DropDown options={storeTags} width={"10.5rem"} {onChange} bind:value />
 {:else if $filterGridsBy === ExperimentalFilterMethods.DECK_COMPAT_CATEGORY}
   <DropDown
-    options={DECK_COMPAT_CATEGORIES}
+    options={translateLabels(DECK_COMPAT_CATEGORIES)}
     width={"10.5rem"}
     {onChange}
     bind:value
   />
 {:else if $filterGridsBy === ExperimentalFilterMethods.FRAME_COMPAT_CATEGORY}
   <DropDown
-    options={FRAME_COMPAT_CATEGORIES}
+    options={translateLabels(FRAME_COMPAT_CATEGORIES)}
     width={"10.5rem"}
     {onChange}
     bind:value
   />
 {:else if $filterGridsBy === ExperimentalFilterMethods.MACHINE_COMPAT_CATEGORY}
   <DropDown
-    options={MACHINE_COMPAT_CATEGORIES}
+    options={translateLabels(MACHINE_COMPAT_CATEGORIES)}
     width={"10.5rem"}
     {onChange}
     bind:value
   />
 {:else if $filterGridsBy === ExperimentalFilterMethods.STEAMOS_COMPAT_CATEGORY}
   <DropDown
-    options={STEAMOS_COMPAT_CATEGORIES}
+    options={translateLabels(STEAMOS_COMPAT_CATEGORIES)}
     width={"10.5rem"}
     {onChange}
     bind:value

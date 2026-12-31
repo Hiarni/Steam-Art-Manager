@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { Footer, Games, Grids, Modals, Options } from "@components";
   import {
     AppController,
@@ -51,11 +52,11 @@
   async function onCloseListener(): Promise<void> {
     if ($canSave) {
       const shouldQuit = await DialogController.ask(
-        "Unsaved Changes!",
+        t("Unsaved Changes!"),
         "WARNING",
-        "You have unsaved changes! Quitting will cause you to loose them",
-        "Confirm",
-        "Cancel",
+        t("You have unsaved changes! Quitting will cause you to loose them"),
+        t("Confirm"),
+        t("Cancel"),
       );
       if (shouldQuit) {
         const success = await exit(0);

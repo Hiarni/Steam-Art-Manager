@@ -1,3 +1,4 @@
+import { t } from "@i18n";
 import type { GameStruct, SteamClientFilterData } from "@types";
 import { restartApp } from "@utils";
 import { AppController } from "./AppController";
@@ -26,10 +27,10 @@ export class CEFInjectionController {
       LogController.log(`Steam Started: ${steamStarted}`);
     } else if (steamIsRunning && !cefEnabled) {
       await DialogController.message(
-        "Steam Needs to be Restarted",
+        t("Steam Needs to be Restarted"),
         "INFO",
-        "Steam needs to be restarted (SARM will do this for you once you click <b>Ok</b>). Make sure you don't have any games running.",
-        "Restart Steam"
+        t("Steam needs to be restarted (SARM will do this for you once you click <b>Ok</b>). Make sure you don't have any games running."),
+        t("Restart Steam")
       )
       
       steamStarted = await RustInterop.awaitSteamRestart();

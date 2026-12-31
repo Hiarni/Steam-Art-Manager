@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController, CacheController } from "@controllers";
   import { Plus } from "@icons";
   import { CurrentGridImage } from "@layout";
@@ -58,7 +59,7 @@
 
       if (localPath !== "") {
         AppController.setCustomArt(localPath, type, gameId);
-        $showInfoSnackbar({ message: "Asset applied!" });
+        $showInfoSnackbar({ message: t("Asset applied!") });
       }
     } finally {
       loadingType = "";
@@ -82,7 +83,7 @@
     }
 
     if (!steamAppid) {
-      $showErrorSnackbar({ message: "No Steam version of this game found!" });
+      $showErrorSnackbar({ message: t("No Steam version of this game found!") });
       return;
     }
 
@@ -101,7 +102,7 @@
 </script>
 
 <ModalBody
-  title="Original Steam Assets"
+  title={t("Original Steam Assets")}
   open={true}
   onClose={() => {
     open = false;
@@ -127,7 +128,7 @@
                 setOriginalAsset(GridTypes.CAPSULE);
               }}
               use:AppController.tippy={{
-                content: "Apply",
+                content: t("Apply"),
                 placement: "right",
                 onShow: AppController.onTippyShow,
               }}
@@ -153,7 +154,7 @@
                 setOriginalAsset(GridTypes.WIDE_CAPSULE);
               }}
               use:AppController.tippy={{
-                content: "Apply",
+                content: t("Apply"),
                 placement: "right",
                 onShow: AppController.onTippyShow,
               }}
@@ -176,7 +177,7 @@
                 setOriginalAsset(GridTypes.LOGO);
               }}
               use:AppController.tippy={{
-                content: "Apply",
+                content: t("Apply"),
                 placement: "right",
                 onShow: AppController.onTippyShow,
               }}
@@ -202,7 +203,7 @@
               setOriginalAsset(GridTypes.HERO);
             }}
             use:AppController.tippy={{
-              content: "Apply",
+              content: t("Apply"),
               placement: "right",
               onShow: AppController.onTippyShow,
             }}

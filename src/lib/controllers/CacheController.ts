@@ -1,3 +1,4 @@
+import { t } from "@i18n";
 /**
  * Steam Art Manager is a tool for setting the artwork of your Steam library.
  * Copyright (C) 2024 Travis Lane (Tormak)
@@ -22,6 +23,7 @@ import { RequestError, SGDB } from "@models";
 import { appLibraryCache, canSave, dbFilters, dowloadingGridId, gridType, manualSteamGames, nonSteamGames, Platforms, requestTimeoutLength, showErrorSnackbar, showInfoSnackbar, steamGames, steamGridDBKey, steamGridSearchCache, steamShortcuts, userSelectedGrids, type DBFilters } from "@stores/AppState";
 import { batchApplyMessage, batchApplyProgress, batchApplyWasCancelled, showBatchApplyProgress } from "@stores/Modals";
 import { GridTypes, type GameStruct, type GridResults, type SGDBGame, type SGDBImage, type SteamShortcut } from "@types";
+import { gridTypePlural } from "@utils";
 import { get, type Unsubscriber } from "svelte/store";
 import { LogController } from "./utils/LogController";
 import { RustInterop } from "./utils/RustInterop";
@@ -96,7 +98,7 @@ export class CacheController {
       }
     } catch(e: any) {
       LogController.error(typeof e === "string" ? e : e.message);
-      get(showInfoSnackbar)({ message: `Unable to add ${dirName} dir to scope` });
+      get(showInfoSnackbar)({ message: t("Unable to add {0} dir to scope", dirName) });
     }
   }
 
@@ -171,11 +173,11 @@ export class CacheController {
           LogController.log(`Request for ${imageURL} succeeded.`);
           break;
         case "timedOut":
-          get(showErrorSnackbar)({ message: "Grid requested timed out" });
+          get(showErrorSnackbar)({ message: t("Grid requested timed out") });
           logWarnToFile(`Request for ${imageURL} timed out after ${requestTimeout / 1000} seconds.`, useCoreFile);
           return "";
         case "failed":
-          get(showErrorSnackbar)({ message: "Failed to set grid." });
+          get(showErrorSnackbar)({ message: t("Failed to set grid.") });
           logWarnToFile(`Request for ${imageURL} failed.`, useCoreFile);
           return "";
       }
@@ -219,11 +221,11 @@ export class CacheController {
           LogController.log(`Request for ${imageURL} succeeded.`);
           break;
         case "timedOut":
-          get(showErrorSnackbar)({ message: "Grid requested timed out" });
+          get(showErrorSnackbar)({ message: t("Grid requested timed out") });
           logWarnToFile(`Request for ${imageURL} timed out after ${requestTimeout / 1000} seconds.`, true);
           return "";
         case "failed":
-          get(showErrorSnackbar)({ message: "Failed to set grid." });
+          get(showErrorSnackbar)({ message: t("Failed to set grid.") });
           logWarnToFile(`Request for ${imageURL} failed.`, true);
           return "";
       }
@@ -312,7 +314,7 @@ export class CacheController {
       return gridResults;
     } catch (e: any) {
       logErrorToFile(`Error fetching grids for game: ${steamGridAppId}. Error: ${e.message}.`, useCoreFile);
-      get(showErrorSnackbar)({ message: "Error fetching grids for game." });
+      get(showErrorSnackbar)({ message: t("Error fetching grids for game.") });
       return {
         images: [],
         page: 0,
@@ -345,7 +347,7 @@ export class CacheController {
         searchCache[appId] = results;
       } catch (e: any) {
         logErrorToFile(`Error searching for game on SGDB. Game: ${gameName}. Platform: ${selectedPlatform}. Error: ${e.message}.`, useCoreFile);
-        get(showErrorSnackbar)({ message: "Error searching for game on SGDB." });
+        get(showErrorSnackbar)({ message: t("Error searching for game on SGDB.") });
         return "None";
       }
     }
@@ -361,7 +363,7 @@ export class CacheController {
           this.steamGridSteamAppIdMap[appId] = gameInfo;
         } catch (e: any) {
           logErrorToFile(`Error getting game from SGDB by steam id. Game: ${gameName}. AppId: ${appId}. Error: ${e.message}.`, useCoreFile);
-          get(showErrorSnackbar)({ message: "Error getting game from SGDB." });
+          get(showErrorSnackbar)({ message: t("Error getting game from SGDB.") });
           return "None";
         }
       }
@@ -524,16 +526,16 @@ export class CacheController {
     
                 gridsCopy[appid][selectedGridType] = localPath;
               
-                message = `Applied ${selectedGridType} to ${gameName}.`;
+                message = t("Applied {0} to {1}.", t(selectedGridType), gameName);
               } else {
-                message = `Failed to apply ${selectedGridType} to ${gameName}.`;
+                message = t("Failed to apply {0} to {1}.", t(selectedGridType), gameName);
               }
             } else {
-              message = `No ${selectedGridType === GridTypes.HERO ? `${selectedGridType}e` : selectedGridType}s with these filters for ${gameName}.`;
+              message = t("No {0} with these filters for {1}.", t(gridTypePlural(selectedGridType)), gameName);
             }
           } catch (e: any) {
             // ? One game must not stop the whole batch.
-            message = `Failed to apply ${selectedGridType} to ${gameName}. Error: ${e?.message ?? e}`;
+            message = t("Failed to apply {0} to {1}. Error: {2}", t(selectedGridType), gameName, `${e?.message ?? e}`);
           }
 
           batchApplyMessage.set(message);
@@ -547,7 +549,7 @@ export class CacheController {
     }
 
     if (wasCancelled) {
-      get(showInfoSnackbar)({ message: "Batch Apply Cancelled." });
+      get(showInfoSnackbar)({ message: t("Batch Apply Cancelled.") });
       LogController.batchApplyLog("Batch Apply Cancelled.");
       showBatchApplyProgress.set(false);
       batchApplyProgress.set(0);
@@ -560,7 +562,7 @@ export class CacheController {
 
       canSave.set(true);
 
-      get(showInfoSnackbar)({ message: "Batch Apply Complete." });
+      get(showInfoSnackbar)({ message: t("Batch Apply Complete.") });
       LogController.batchApplyLog("\n");
       LogController.batchApplyLog(`Finished batch apply for ${appIds.length} games.`);
     }

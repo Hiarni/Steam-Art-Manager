@@ -1,3 +1,4 @@
+import { t } from "@i18n";
 /**
  * Steam Art Manager is a tool for setting the artwork of your Steam library.
  * Copyright (C) 2024 Travis Lane (Tormak)
@@ -126,7 +127,8 @@ export class RustInterop {
       steamPath: RustInterop.steamPath,
       steamActiveUserId: activeUserId,
       platformIdMap: platformIdMap,
-      idNameMap: idNameMap
+      idNameMap: idNameMap,
+      title: t("Save Grids Zip")
     });
   }
 
@@ -140,7 +142,8 @@ export class RustInterop {
     const res = await invoke<[boolean, Record<string, string>]>("import_grids_from_zip", {
       steamPath: RustInterop.steamPath,
       steamActiveUserId: activeUserId,
-      nameIdMap: nameIdMap
+      nameIdMap: nameIdMap,
+      title: t("Pick a Grids Zip")
     });
 
     return res;

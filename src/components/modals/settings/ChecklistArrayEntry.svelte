@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { Asterisk } from "@icons";
   import { Checkbox } from "@interactables";
@@ -45,7 +46,7 @@
         <div
           class="tooltip-cont"
           use:AppController.tippy={{
-            content: "This setting is required",
+            content: t("This setting is required"),
             placement: "top",
             onShow: AppController.onTippyShow,
           }}
@@ -71,7 +72,7 @@
             onChange(value);
           }}
         />
-        <div class="name">{option}</div>
+        <div class="name">{t(option)}</div>
       </div>
     {/each}
   </div>

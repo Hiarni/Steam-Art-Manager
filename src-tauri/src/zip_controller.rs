@@ -295,11 +295,12 @@ pub async fn export_grids_to_zip(
     steam_active_user_id: String,
     platform_id_map: Map<String, Value>,
     id_name_map: Map<String, Value>,
+    title: String,
 ) -> Result<Option<usize>, String> {
     let file_dialog = app_handle
         .dialog()
         .file()
-        .set_title("Save Grids Zip")
+        .set_title(title)
         .set_file_name("Steam_Grids_Export.zip")
         .add_filter("zip", &["zip"])
         .set_directory(home_dir().expect("Should have been able to get home dir for zip."));
@@ -360,11 +361,12 @@ pub async fn import_grids_from_zip(
     steam_path: String,
     steam_active_user_id: String,
     name_id_map: Map<String, Value>,
+    title: String,
 ) -> Result<(bool, Map<String, Value>), String> {
     let file_dialog = app_handle
         .dialog()
         .file()
-        .set_title("Pick a Grids Zip")
+        .set_title(title)
         .add_filter("zip", &["zip"])
         .set_directory(home_dir().expect("Should have been able to get home dir for zip."));
 

@@ -64,6 +64,7 @@ export default defineConfig({
       "@models": resolve(import.meta.dirname, "./src/lib/models"),
       "@directives": resolve(import.meta.dirname, "./src/lib/directives"),
       "@utils": resolve(import.meta.dirname, "./src/lib/utils"),
+      "@i18n": resolve(import.meta.dirname, "./src/lib/i18n/i18n.svelte.ts"),
       "@icons": resolve(import.meta.dirname, "./src/components/icons"),
       "@components": resolve(import.meta.dirname, "./src/components"),
       "@types": resolve(import.meta.dirname, "./src/lib/types"),

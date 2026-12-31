@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { LogController } from "@controllers";
   import { isOverflowing, scrollShadow } from "@directives";
   import { Moon, Sun, SunAndMoon } from "@icons";
@@ -61,14 +62,14 @@
 
 <Pane minSize={15} size={$optionsSize}>
   <div class="inner">
-    <SectionTitle title="Options" />
+    <SectionTitle title={t("Options")} />
 
     <div class="content">
       <div class="toggle-container">
         <ThreeWayToggle
-          leftTooltip="Dark"
-          midTooltip="Light"
-          rightTooltip="Auto"
+          leftTooltip={t("Dark")}
+          midTooltip={t("Light")}
+          rightTooltip={t("Auto")}
           value={$theme}
           onChange={onDarkModeChange}
         >
@@ -99,21 +100,23 @@
         >
           {#each Object.keys($dbFilters[$gridType]) as section}
             <Accordion
-              label={section === "oneoftag"
-                ? "Tags"
-                : toUpperCaseSplit(section)}
+              label={t(
+                section === "oneoftag" ? "Tags" : toUpperCaseSplit(section),
+              )}
               open={true}
             >
               <div class="accordion-body">
                 {#each Object.keys($dbFilters[$gridType][section]) as filter}
                   <Toggle
-                    label={filter === "material"
-                      ? "Minimal"
-                      : filter === "nsfw"
-                        ? "Adult Content"
-                        : filter === "image/vnd.microsoft.icon"
-                          ? "image/ico"
-                          : toUpperCaseSplit(filter)}
+                    label={t(
+                      filter === "material"
+                        ? "Minimal"
+                        : filter === "nsfw"
+                          ? "Adult Content"
+                          : filter === "image/vnd.microsoft.icon"
+                            ? "image/ico"
+                            : toUpperCaseSplit(filter),
+                    )}
                     value={$dbFilters[$gridType][section][filter]}
                     onChange={updateFilters(section, filter)}
                   />

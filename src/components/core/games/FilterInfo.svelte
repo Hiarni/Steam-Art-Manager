@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { filterGridsBy, steamClientFilterData } from "@stores/AppState";
   import {
@@ -39,19 +40,19 @@
 
   function formatBoolean(value: boolean | undefined): string {
     if (value) {
-      return "Shared";
+      return t("Shared");
     } else if (value === false) {
-      return "Owned";
+      return t("Owned");
     }
 
-    return "Unknown";
+    return t("Unknown");
   }
 
   function formatCollections(appid: number): string {
     return (
       collectionOptions[appid]
         ?.filter((category) => category && category !== "")
-        .join("\n") ?? "None"
+        .join("\n") ?? t("None")
     );
   }
 
@@ -60,10 +61,10 @@
       categories
         ?.map(
           (category) =>
-            STEAM_FEATURES_ID_MAP[category.toString()]?.display_name ?? "",
+            t(STEAM_FEATURES_ID_MAP[category.toString()]?.display_name ?? ""),
         )
         .filter((category) => category && category !== "")
-        .join("\n") ?? "None"
+        .join("\n") ?? t("None")
     );
   }
 
@@ -72,35 +73,35 @@
       tags
         ?.map((tag) => $steamClientFilterData?.tags[tag] ?? "")
         .filter((category) => category && category !== "")
-        .join("\n") ?? "None"
+        .join("\n") ?? t("None")
     );
   }
 
   function formatDeckCompat(compat: number | undefined): string {
-    return (
+    return t(
       DECK_COMPAT_CATEGORIES.find((cat) => cat.data === compat?.toString())
-        ?.label ?? "Unkown"
+        ?.label ?? "Unknown",
     );
   }
 
   function formatFrameCompat(compat: number | undefined): string {
-    return (
+    return t(
       FRAME_COMPAT_CATEGORIES.find((cat) => cat.data === compat?.toString())
-        ?.label ?? "Unkown"
+        ?.label ?? "Unknown",
     );
   }
 
   function formatMachineCompat(compat: number | undefined): string {
-    return (
+    return t(
       MACHINE_COMPAT_CATEGORIES.find((cat) => cat.data === compat?.toString())
-        ?.label ?? "Unkown"
+        ?.label ?? "Unknown",
     );
   }
 
   function formatSteamOSCompat(compat: number | undefined): string {
-    return (
+    return t(
       STEAMOS_COMPAT_CATEGORIES.find((cat) => cat.data === compat?.toString())
-        ?.label ?? "Unkown"
+        ?.label ?? "Unknown",
     );
   }
 
@@ -109,7 +110,7 @@
       return `${score}%`;
     }
 
-    return "Unknown";
+    return t("Unknown");
   }
 </script>
 
@@ -126,8 +127,8 @@
         }}
       >
         {collectionOptions[game.appid]?.length === 1
-          ? "1 Category"
-          : `${collectionOptions[game.appid]?.length ?? 0} Categories`}
+          ? t("1 Collection")
+          : t("{0} Collections", collectionOptions[game.appid]?.length ?? 0)}
       </div>
     {:else if $filterGridsBy === ExperimentalFilterMethods.STORE_CATEGORIES}
       <div
@@ -138,8 +139,8 @@
         }}
       >
         {(game.storeCategories ?? []).length === 1
-          ? "1 Category"
-          : `${(game.storeCategories ?? []).length} Categories`}
+          ? t("1 Category")
+          : t("{0} Categories", (game.storeCategories ?? []).length)}
       </div>
     {:else if $filterGridsBy === ExperimentalFilterMethods.STORE_TAGS}
       <div
@@ -150,8 +151,8 @@
         }}
       >
         {(game.storeTags ?? []).length === 1
-          ? "1 Tag"
-          : `${(game.storeTags ?? []).length} Tags`}
+          ? t("1 Tag")
+          : t("{0} Tags", (game.storeTags ?? []).length)}
       </div>
     {:else if $filterGridsBy === ExperimentalFilterMethods.STEAM_REVIEW_SCORE}
       <div>{formatReviewScore(game.steamReviewScore)}</div>

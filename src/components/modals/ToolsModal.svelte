@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController, DialogController } from "@controllers";
   import { Clean, Export, GameTiles, Import, Plus, Stack } from "@icons";
   import { IconButton } from "@interactables";
@@ -27,18 +28,18 @@
 
   /**
    * Asks the user to save their changes, if there are any.
-   * @param action What the user is about to do.
+   * @param question The question that is shown.
    * @returns Whether there are no unsaved changes left.
    */
-  async function ensureSaved(action: string): Promise<boolean> {
+  async function ensureSaved(question: string): Promise<boolean> {
     if (!$canSave) return true;
 
     const shouldSave = await DialogController.ask(
-      "Found in Progress Changes",
+      t("Found in Progress Changes"),
       "WARNING",
-      `You need to save your changes before ${action}. Would you like to save?`,
-      "Yes",
-      "No",
+      t(question),
+      t("Yes"),
+      t("No"),
     );
 
     return shouldSave && (await AppController.saveChanges()) && !$canSave;
@@ -48,14 +49,16 @@
    * Wrapper function for handling when the Clean Grids action is selected.
    */
   async function onCleanGridsClick(): Promise<void> {
-    if (await ensureSaved("cleaning")) $showCleanGridsModal = true;
+    if (await ensureSaved("You need to save your changes before cleaning. Would you like to save?")) $showCleanGridsModal = true;
   }
 
   /**
    * Wrapper function for handling when the Import action is selected.
    */
   async function onImportClick(): Promise<void> {
-    if (await ensureSaved("importing")) await AppController.importGrids();
+    if (await ensureSaved(
+        "You need to save your changes before importing. Would you like to save?",
+      )) await AppController.importGrids();
   }
 
   /**
@@ -63,9 +66,9 @@
    */
   function onBatchApplyClick(): void {
     if (!$isOnline || !navigator.onLine) {
-      $showErrorSnackbar({ message: "Batch Apply needs an internet connection." });
+      $showErrorSnackbar({ message: t("Batch Apply needs an internet connection.") });
     } else if ($needsSGDBAPIKey) {
-      $showErrorSnackbar({ message: "Batch Apply needs a SteamGridDB API key." });
+      $showErrorSnackbar({ message: t("Batch Apply needs a SteamGridDB API key.") });
     } else {
       $showBatchApplyModal = true;
     }
@@ -73,34 +76,34 @@
 
   const toolsList: Tool[] = [
     {
-      name: "Export",
+      name: t("Export"),
       icon: Export,
       onClick: AppController.exportGrids,
     },
     {
-      name: "Import",
+      name: t("Import"),
       icon: Import,
       onClick: onImportClick,
     },
     {
-      name: "Batch Apply",
+      name: t("Batch Apply"),
       icon: Stack,
       onClick: onBatchApplyClick,
     },
     {
-      name: "Manage Manual Games",
+      name: t("Manage Manual Games"),
       icon: Plus,
       onClick: () => {
         $showManualGamesModal = true;
       },
     },
     {
-      name: "Clean Grids",
+      name: t("Clean Grids"),
       icon: Clean,
       onClick: onCleanGridsClick,
     },
     {
-      name: "Update Game Tiles",
+      name: t("Update Game Tiles"),
       icon: GameTiles,
       onClick: () => {
         $showUpdateTilesModal = true;
@@ -117,7 +120,7 @@
 </script>
 
 <ModalBody
-  title={"Tools"}
+  title={t("Tools")}
   {open}
   onClose={() => {
     open = false;

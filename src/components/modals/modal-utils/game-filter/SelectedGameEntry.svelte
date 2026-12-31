@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { Checkbox } from "@interactables";
   import { Platforms } from "@stores/AppState";
   import type { GameStruct } from "@types";
@@ -29,7 +30,7 @@
       ? '3.75rem'
       : '2.5rem'};"
   >
-    {platform}
+    {t(platform)}
   </div>
 </div>
 

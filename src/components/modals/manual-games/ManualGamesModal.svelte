@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController, LogController } from "@controllers";
   import { Info, SGDBLogo, Steam } from "@icons";
   import { Button, DropDown } from "@interactables";
@@ -35,8 +36,8 @@
   );
 
   let addMethods = [
-    { label: "Manual", data: "manual" },
-    { label: "Search", data: "search" },
+    { label: t("Manual"), data: "manual" },
+    { label: t("Search"), data: "search" },
   ];
 
   /**
@@ -58,7 +59,7 @@
       tempManualGames.find((tGame) => tGame.appid === game.appid)
     ) {
       $showErrorSnackbar({
-        message: "Game with that appid already exists! Can't have duplicates.",
+        message: t("Game with that appid already exists! Can't have duplicates."),
       });
       return false;
     }
@@ -113,7 +114,7 @@
 
     LogController.log(`Saved ${tempManualGames.length} manually added games.`);
     $showInfoSnackbar({
-      message: `Saved ${tempManualGames.length} manually added games.`,
+      message: t("Saved {0} manually added games.", tempManualGames.length),
     });
 
     onClose();
@@ -123,13 +124,13 @@
    * Cancels adding games.
    */
   function cancel() {
-    $showInfoSnackbar({ message: "Cancelled manual games." });
+    $showInfoSnackbar({ message: t("Cancelled manual games.") });
     onClose();
   }
 </script>
 
 <ModalBody
-  title={"Manage Manual Games"}
+  title={t("Manage Manual Games")}
   {open}
   onClose={() => {
     open = false;
@@ -140,27 +141,26 @@
     <div class="content">
       <div class="left">
         <div class="info">
-          Add any Steam games that SARM isn't picking up. These will be
-          automatically loaded each time you use SARM.
+          {t("Add any Steam games that SARM isn't picking up. These will be automatically loaded each time you use SARM.")}
         </div>
-        <div class="section-label">Your Manual Games</div>
+        <div class="section-label">{t("Your Manual Games")}</div>
         <Table>
           {#snippet header()}
             <div
               class="batch-icon"
               use:AppController.tippy={{
-                content: "Current Manual Games",
+                content: t("Current Manual Games"),
                 placement: "top",
                 onShow: AppController.onTippyShow,
               }}
             >
               <Info style="height: 0.75rem; width: 0.75rem;" />
             </div>
-            <div style="margin-right: auto;">Name</div>
+            <div style="margin-right: auto;">{t("Name")}</div>
             <div
               class="exist-art-icon"
               use:AppController.tippy={{
-                content: "Has official art on this PC",
+                content: t("Has official art on this PC"),
                 placement: "top",
                 onShow: AppController.onTippyShow,
               }}
@@ -171,7 +171,7 @@
               class="exist-art-icon"
               style="margin-left: 1.125rem; margin-right: 2rem;"
               use:AppController.tippy={{
-                content: "Has custom art on this PC",
+                content: t("Has custom art on this PC"),
                 placement: "top",
                 onShow: AppController.onTippyShow,
               }}
@@ -188,9 +188,9 @@
           {/snippet}
         </Table>
         <div class="buttons">
-          <Button label="Cancel" onClick={cancel} width="47.5%" />
+          <Button label={t("Cancel")} onClick={cancel} width="47.5%" />
           <Button
-            label="Save Changes"
+            label={t("Save Changes")}
             onClick={saveChanges}
             width="47.5%"
             disabled={!canSave}
@@ -200,7 +200,7 @@
       <div class="right">
         <div class="options">
           <div class="dropdown-cont">
-            <div style="margin-right: 0.5rem;">Method for Adding Games:</div>
+            <div style="margin-right: 0.5rem;">{t("Method for Adding Games:")}</div>
             <DropDown
               options={addMethods}
               bind:value={$selectedManualGamesAddMethod}
@@ -209,7 +209,7 @@
             />
           </div>
         </div>
-        <div class="section-label">Game Info</div>
+        <div class="section-label">{t("Game Info")}</div>
         <div
           class="border"
           style="margin-right: 1.25rem; margin-bottom: 0.5rem; width: calc(100% - 1.25rem);"

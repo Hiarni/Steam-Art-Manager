@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import type { Snippet } from "svelte";
 
   type Props = {
@@ -30,7 +31,7 @@
       <li class:active={selected === tab}>
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <span onclick={() => onClick(tab)}>{tab}</span>
+        <span onclick={() => onClick(tab)}>{t(tab)}</span>
       </li>
     {/each}
   </ul>

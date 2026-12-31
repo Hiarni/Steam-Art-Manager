@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController, LogController } from "@controllers";
   import { Button } from "@interactables";
   import {
@@ -55,11 +56,11 @@
         `Failed to update ${failedIds.length} tiles. Ids that failed: ${JSON.stringify(failedIds)}.`,
       );
       $showErrorSnackbar({
-        message: `Failed to update ${failedIds.length} tiles!`,
+        message: t("Failed to update {0} tiles!", failedIds.length),
       });
     } else {
       LogController.log(`Updated ${selectedGameIds.length} tiles.`);
-      $showInfoSnackbar({ message: `Updated ${selectedGameIds.length} tiles` });
+      $showInfoSnackbar({ message: t("Updated {0} tiles", selectedGameIds.length) });
       onClose();
     }
   }
@@ -90,7 +91,7 @@
 </script>
 
 <ModalBody
-  title={"Update Start Menu Tiles"}
+  title={t("Update Start Menu Tiles")}
   {open}
   onClose={() => {
     open = false;
@@ -100,15 +101,14 @@
   {#snippet body()}
     <div class="content">
       <div class="description">
-        Here you can batch update the game icons shown in your Operating
-        System's start menu to match your custom icons shown in steam.
+        {t("Here you can batch update the game icons shown in your Operating System's start menu to match your custom icons shown in steam.")}
         <br />
         <br />
-        Games that show up below are the result of the following filters:
+        {t("Games that show up below are the result of the following filters:")}
         <br />
         <ul>
-          <li>You already have a Start Menu shortcut for this game.</li>
-          <li>You have changed the icon for this game.</li>
+          <li>{t("You already have a Start Menu shortcut for this game.")}</li>
+          <li>{t("You have changed the icon for this game.")}</li>
         </ul>
       </div>
       <div class="view">
@@ -117,15 +117,15 @@
           bind:selectedGameIds
           showPlatforms={false}
           showFilters={false}
-          noGamesMessage={"No games with tiles/new icons were found."}
+          noGamesMessage={t("No games with tiles/new icons were found.")}
         />
       </div>
     </div>
   {/snippet}
   {#snippet controls()}
-    <Button label="Cancel" onClick={onClose} width="48.5%" />
+    <Button label={t("Cancel")} onClick={onClose} width="48.5%" />
     <Button
-      label="Update"
+      label={t("Update")}
       onClick={updateGameTiles}
       width="48.5%"
       disabled={selectedGameIds.length === 0}

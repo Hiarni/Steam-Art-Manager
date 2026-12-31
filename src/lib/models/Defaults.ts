@@ -172,6 +172,7 @@ export const DEFAULT_SETTINGS: Settings = {
   userSelectedGrids: {},
   
   theme: 2,
+  language: "auto",
   showHiddenGames: false,
   onlyShowInstalled: false,
   onlyShowMissing: false,

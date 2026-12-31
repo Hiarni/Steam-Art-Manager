@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { LogController } from "@controllers";
   import { Button } from "@interactables";
   import { showInfoSnackbar, steamInstallPath } from "@stores/AppState";
@@ -24,7 +25,7 @@
 
     canSave = false;
 
-    $showInfoSnackbar({ message: "Steam Install Location saved!" });
+    $showInfoSnackbar({ message: t("Steam Install Location saved!") });
 
     await $steamPathModalClose();
   }
@@ -45,7 +46,7 @@
 </script>
 
 <ModalBody
-  title={"Choose Your Steam Install Path"}
+  title={t("Choose Your Steam Install Path")}
   {open}
   onClose={() => {
     open = false;
@@ -55,12 +56,12 @@
   {#snippet body()}
     <div class="content">
       <FilePathEntry
-        label="Steam Install Path"
-        description={"The root of your Steam installation. The default on Windows is <b>C:/Program Files (x86)/Steam</b> and <b>~/.steam/Steam</b> on Linux."}
+        label={t("Steam Install Path")}
+        description={t("The root of your Steam installation. The default on Windows is <b>C:/Program Files (x86)/Steam</b> and <b>~/.steam/Steam</b> on Linux.")}
         value={steamInstallLocation}
         onChange={onInstallLocationChange}
         useValidator={true}
-        validPathMessage={"Path is a valid Steam install"}
+        validPathMessage={t("Path is a valid Steam install")}
         validator={validateSteamPath}
         required
       />
@@ -69,7 +70,7 @@
 
   {#snippet controls()}
     <Button
-      label="Save Changes"
+      label={t("Save Changes")}
       onClick={saveInstallLocation}
       width="100%"
       disabled={!canSave}

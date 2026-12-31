@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { Edit, Expand, Film, Share } from "@icons";
   import { LoadingSpinner } from "@layout";
@@ -64,7 +65,7 @@
         AppController.viewSteamGridImage(grid);
       }}
       use:AppController.tippy={{
-        content: "View Grid",
+        content: t("View Grid"),
         placement: "right",
         onShow: AppController.onTippyShow,
       }}
@@ -78,7 +79,7 @@
         viewOnSteamGridDB();
       }}
       use:AppController.tippy={{
-        content: "View on SGDB",
+        content: t("View on SGDB"),
         placement: "right",
         onShow: AppController.onTippyShow,
       }}
@@ -89,7 +90,7 @@
       <div
         class="image-control non-interactable"
         use:AppController.tippy={{
-          content: "Notes",
+          content: t("Notes"),
           placement: "right",
           onShow: AppController.onTippyShow,
         }}
@@ -101,7 +102,7 @@
       <div
         class="image-control non-interactable"
         use:AppController.tippy={{
-          content: "Animated",
+          content: t("Animated"),
           placement: "right",
           onShow: AppController.onTippyShow,
         }}
@@ -112,11 +113,11 @@
   </div>
   <GridImage
     {imagePath}
-    altText="{grid.author.name}'s {$gridType} image"
-    missingMessage="Failed to load"
+    altText={t("{0} image by {1}", t($gridType), grid.author.name)}
+    missingMessage={t("Failed to load")}
     isVideo={grid.isAnimated}
   />
-  <div class="author">By {grid.author.name}</div>
+  <div class="author">{t("By {0}", grid.author.name)}</div>
 </div>
 
 <style>

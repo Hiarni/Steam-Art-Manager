@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { CacheController } from "@controllers";
   import { Button, SearchBar } from "@interactables";
   import { Table } from "@layout";
@@ -44,7 +45,7 @@
     // ? Responses can arrive in a different order.
     if (currentRequest !== latestRequest) return;
 
-    if (!searchRes) $showErrorSnackbar({ message: "Request Timed Out!" });
+    if (!searchRes) $showErrorSnackbar({ message: t("Request Timed Out!") });
     results = (searchRes ?? []).filter((game) => game.types.includes("steam"));
   }
 
@@ -65,13 +66,13 @@
       });
       if (!wasAdded) return;
 
-      $showInfoSnackbar({ message: `Added ${game.name}!` });
+      $showInfoSnackbar({ message: t("Added {0}!", game.name) });
       selectedGame = null;
       results = [];
       searchQuery = "";
     } else {
       selectedGame = null;
-      $showErrorSnackbar({ message: "No appid found for the selected game!" });
+      $showErrorSnackbar({ message: t("No appid found for the selected game!") });
     }
   }
 
@@ -79,7 +80,7 @@
    * Clears any user input.
    */
   function clear(): void {
-    $showInfoSnackbar({ message: "Cleared selection." });
+    $showInfoSnackbar({ message: t("Cleared selection.") });
     selectedGame = null;
     results = [];
     searchQuery = "";
@@ -90,25 +91,23 @@
   {#if $needsSGDBAPIKey}
     <div class="description">
       <b
-        >Please provide a SteamGridDB API key in settings if you would like to
-        use the game search!</b
+        >{t("Please provide a SteamGridDB API key in settings if you would like to use the game search!")}</b
       >
     </div>
   {:else}
     <SearchBar
-      label="Game Search"
+      label={t("Game Search")}
       bind:value={searchQuery}
       onChange={searchGame}
       reversed
     />
     <div class="description">
-      Search SteamGridDB for a game with the provided name. (You need to hit
-      enter to apply the search)
+      {t("Search SteamGridDB for a game with the provided name. (You need to hit enter to apply the search)")}
     </div>
     <div class="table-cont">
       <Table height="19.75rem">
         {#snippet header()}
-          <div class="name">Name</div>
+          <div class="name">{t("Name")}</div>
         {/snippet}
         {#snippet data()}
           <span class="entries">
@@ -125,9 +124,9 @@
     </div>
 
     <div class="buttons">
-      <Button label="Clear" onClick={clear} width="47.5%" />
+      <Button label={t("Clear")} onClick={clear} width="47.5%" />
       <Button
-        label="Add Selected"
+        label={t("Add Selected")}
         onClick={saveWrapper}
         disabled={!selectedGame}
         width="47.5%"

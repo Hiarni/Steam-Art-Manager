@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import {
     Check,
     Filter,
@@ -71,14 +72,14 @@
 
   const filterOptions = $derived([
     {
-      label: "Name",
+      label: t("Name"),
       icon: $filterGridsBy === FilterMethods.NAME ? Check : undefined,
       onClick: () => {
         $filterGridsBy = FilterMethods.NAME;
       },
     },
     {
-      label: "App ID",
+      label: t("App ID"),
       icon: $filterGridsBy === FilterMethods.APP_ID ? Check : undefined,
       onClick: () => {
         $filterGridsBy = FilterMethods.APP_ID;
@@ -87,7 +88,7 @@
     ...($useCEFInjection
       ? [
           {
-            label: "Collections",
+            label: t("Collections"),
             icon:
               $filterGridsBy === ExperimentalFilterMethods.COLLECTIONS
                 ? Check
@@ -97,7 +98,7 @@
             },
           },
           {
-            label: "Store Categories",
+            label: t("Store Categories"),
             icon:
               $filterGridsBy === ExperimentalFilterMethods.STORE_CATEGORIES
                 ? Check
@@ -107,7 +108,7 @@
             },
           },
           {
-            label: "Store Tags",
+            label: t("Store Tags"),
             icon:
               $filterGridsBy === ExperimentalFilterMethods.STORE_TAGS
                 ? Check
@@ -117,7 +118,7 @@
             },
           },
           {
-            label: "Steam Review Score",
+            label: t("Steam Review Score"),
             icon:
               $filterGridsBy === ExperimentalFilterMethods.STEAM_REVIEW_SCORE
                 ? Check
@@ -127,7 +128,7 @@
             },
           },
           {
-            label: "Deck Compat Category",
+            label: t("Deck Compat Category"),
             icon:
               $filterGridsBy === ExperimentalFilterMethods.DECK_COMPAT_CATEGORY
                 ? Check
@@ -137,7 +138,7 @@
             },
           },
           {
-            label: "Frame Compat Category",
+            label: t("Frame Compat Category"),
             icon:
               $filterGridsBy === ExperimentalFilterMethods.FRAME_COMPAT_CATEGORY
                 ? Check
@@ -147,7 +148,7 @@
             },
           },
           {
-            label: "Machine Compat Category",
+            label: t("Machine Compat Category"),
             icon:
               $filterGridsBy ===
               ExperimentalFilterMethods.MACHINE_COMPAT_CATEGORY
@@ -159,7 +160,7 @@
             },
           },
           {
-            label: "SteamOS Compat Category",
+            label: t("SteamOS Compat Category"),
             icon:
               $filterGridsBy ===
               ExperimentalFilterMethods.STEAMOS_COMPAT_CATEGORY
@@ -171,7 +172,7 @@
             },
           },
           {
-            label: "Is Family Sharing",
+            label: t("Is Family Sharing"),
             icon:
               $filterGridsBy === ExperimentalFilterMethods.IS_FAMILY_SHARING
                 ? Check
@@ -186,21 +187,21 @@
 
   const gameRestrictionMenu = $derived([
     {
-      label: "Show Hidden",
+      label: t("Show Hidden"),
       icon: $showHidden ? Check : undefined,
       onClick: () => {
         $showHidden = !$showHidden;
       },
     },
     {
-      label: "Missing Grids Only",
+      label: t("Missing Grids Only"),
       icon: $onlyShowMissing ? Check : undefined,
       onClick: () => {
         $onlyShowMissing = !$onlyShowMissing;
       },
     },
     {
-      label: "Installed Only",
+      label: t("Installed Only"),
       icon: $onlyShowInstalled ? Check : undefined,
       onClick: () => {
         $onlyShowInstalled = !$onlyShowInstalled;
@@ -210,14 +211,14 @@
 
   const gameSortMenu = $derived([
     {
-      label: "Alphabetical",
+      label: t("Alphabetical"),
       icon: $sortGridsBy === SortMethods.ALPHABETICAL ? Check : undefined,
       onClick: () => {
         $sortGridsBy = SortMethods.ALPHABETICAL;
       },
     },
     {
-      label: "Last Played",
+      label: t("Last Played"),
       icon: $sortGridsBy === SortMethods.LAST_PLAYED ? Check : undefined,
       onClick: () => {
         $sortGridsBy = SortMethods.LAST_PLAYED;
@@ -226,7 +227,7 @@
     ...($currentPlatform === Platforms.STEAM
       ? [
           {
-            label: "Playtime",
+            label: t("Playtime"),
             icon: $sortGridsBy === SortMethods.PLAYTIME ? Check : undefined,
             onClick: () => {
               $sortGridsBy = SortMethods.PLAYTIME;
@@ -237,7 +238,7 @@
     ...($useCEFInjection
       ? [
           {
-            label: "Purchase Date",
+            label: t("Purchase Date"),
             icon:
               $sortGridsBy === ExperimentalSortMethods.PURCHASE_DATE
                 ? Check
@@ -247,7 +248,7 @@
             },
           },
           {
-            label: "Release Date",
+            label: t("Release Date"),
             icon:
               $sortGridsBy === ExperimentalSortMethods.RELEASE_DATE
                 ? Check
@@ -257,7 +258,7 @@
             },
           },
           {
-            label: "Review Score",
+            label: t("Review Score"),
             icon:
               $sortGridsBy === ExperimentalSortMethods.STEAM_REVIEW_SCORE
                 ? Check
@@ -273,7 +274,7 @@
   const gridSizeMenu = $derived(
     GRID_IMAGE_SIZES.map((size) => {
       return {
-        label: size.label,
+        label: t(size.label),
         icon: $gridImageSize === size.data ? Check : undefined,
         onClick: () => {
           $gridImageSize = size.data;
@@ -512,14 +513,14 @@
 
 <Pane minSize={20} size={$gamesSize}>
   <div class="inner">
-    <SectionTitle title="Games" />
+    <SectionTitle title={t("Games")} />
 
     <div class="content">
       <div class="inputs">
         <div class="controls">
           <IconToggle
-            leftTooltip="Grid View"
-            rightTooltip="List View"
+            leftTooltip={t("Grid View")}
+            rightTooltip={t("List View")}
             bind:value={$renderGamesInList}
           >
             {#snippet left()}
@@ -532,16 +533,16 @@
         </div>
         <div class="left-cont">
           <FilterInput onChange={onSearchChange} bind:value={searchQuery} />
-          <Menu label="Grid Size" options={gridSizeMenu}>
+          <Menu label={t("Grid Size")} options={gridSizeMenu}>
             <Ruler style="height: 1rem; width: 1rem;" />
           </Menu>
-          <Menu label="Filters" options={filterOptions}>
+          <Menu label={t("Filters")} options={filterOptions}>
             <Filter style="height: 1rem; width: 1rem;" />
           </Menu>
-          <Menu label="Sorting" options={gameSortMenu}>
+          <Menu label={t("Sorting")} options={gameSortMenu}>
             <Sort style="height: 1rem; width: 1rem;" />
           </Menu>
-          <Menu label="Restrict Games" options={gameRestrictionMenu}>
+          <Menu label={t("Restrict Games")} options={gameRestrictionMenu}>
             <Options style="height: 1rem; width: 1rem;" />
           </Menu>
         </div>

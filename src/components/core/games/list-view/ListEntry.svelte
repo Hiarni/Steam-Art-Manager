@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { AllGrids, Ban, Hide, Recycle, Show, Tag } from "@icons";
   import {
@@ -53,7 +54,7 @@
     <div
       class="disabled-tooltip"
       use:AppController.tippy={{
-        content: "Icons can't be applied to games without them right now",
+        content: t("Icons can't be applied to games without them right now"),
         placement: "top",
         onShow: AppController.onTippyShow,
       }}
@@ -84,7 +85,7 @@
             />
           </Lazy>
         {:else}
-          <div style="text-align: center;">No icon image for game</div>
+          <div style="text-align: center;">{t("No icon image for game")}</div>
         {/if}
       </div>
       <div
@@ -116,7 +117,7 @@
           showAllGrids(game.appid);
         }}
         use:AppController.tippy={{
-          content: "View Grids",
+          content: t("View Grids"),
           placement: "right",
           onShow: AppController.onTippyShow,
         }}
@@ -130,7 +131,7 @@
           toggleHidden(!isHidden);
         }}
         use:AppController.tippy={{
-          content: isHidden ? "Unhide" : "Hide",
+          content: t(isHidden ? "Unhide" : "Hide"),
           placement: "right",
           onShow: AppController.onTippyShow,
         }}
@@ -149,7 +150,7 @@
             AppController.clearCustomNameForGame(game.appid.toString());
           }}
           use:AppController.tippy={{
-            content: "Clear Custom Name",
+            content: t("Clear Custom Name"),
             placement: "right",
             onShow: AppController.onTippyShow,
           }}
@@ -165,7 +166,7 @@
             AppController.clearCustomArtForGame(game.appid.toString());
           }}
           use:AppController.tippy={{
-            content: "Clear Art",
+            content: t("Clear Art"),
             placement: "right",
             onShow: AppController.onTippyShow,
           }}
@@ -181,7 +182,7 @@
             AppController.discardChangesForGame(game.appid.toString());
           }}
           use:AppController.tippy={{
-            content: "Discard Changes",
+            content: t("Discard Changes"),
             placement: "right",
             onShow: AppController.onTippyShow,
           }}

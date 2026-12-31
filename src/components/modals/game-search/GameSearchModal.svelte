@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { CacheController, LogController } from "@controllers";
   import { isOverflowing, scrollShadow } from "@directives";
   import { Refresh } from "@icons";
@@ -46,7 +47,7 @@
    */
   function applyChoice(): void {
     LogController.log(`Applied game choice ${selectedGame!.name}`);
-    $showInfoSnackbar({ message: "Choice applied!" });
+    $showInfoSnackbar({ message: t("Choice applied!") });
 
     $gameSearchModalSelect(selectedGame!);
     onClose();
@@ -79,7 +80,7 @@
     } else {
       requestTimedOut = true;
       results = [];
-      $showErrorSnackbar({ message: "Request Timed Out!" });
+      $showErrorSnackbar({ message: t("Request Timed Out!") });
     }
 
     loading = false;
@@ -96,7 +97,7 @@
 </script>
 
 <ModalBody
-  title={"Customize Game Name"}
+  title={t("Customize Game Name")}
   {open}
   onClose={() => {
     open = false;
@@ -107,11 +108,11 @@
     <div class="content">
       <div class="body">
         <div class="description">
-          Search for games in the SGDB database below
+          {t("Search for games in the SGDB database below")}
         </div>
         <div class="search-container">
           <IconButton
-            label="Retry"
+            label={t("Retry")}
             onClick={retryRequest}
             width="auto"
             tooltipPosition="auto"
@@ -120,7 +121,7 @@
             <Refresh style="height: 0.875rem; width: 0.875rem;" />
           </IconButton>
           <SearchBar
-            label="Game Search"
+            label={t("Game Search")}
             bind:value={searchQuery}
             onChange={async (query) => await makeRequest(query)}
             width="15.75rem"
@@ -143,8 +144,7 @@
                 {/each}
               {:else if requestTimedOut}
                 <div>
-                  Request timed out. Check your internet connection or click
-                  retry.
+                  {t("Request timed out. Check your internet connection or click retry.")}
                 </div>
               {:else}
                 {#each results as sgdbGame (sgdbGame.id)}
@@ -166,7 +166,7 @@
 
   {#snippet controls()}
     <Button
-      label="Apply Choice"
+      label={t("Apply Choice")}
       onClick={applyChoice}
       width="100%"
       disabled={!canApply}

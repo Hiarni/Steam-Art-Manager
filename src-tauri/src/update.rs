@@ -59,6 +59,8 @@ pub struct UpdateInfo {
     current_version: String,
     date: Option<String>,
     notes: String,
+    /// Empty if there is no German section.
+    notes_de: String,
     page_url: String,
     /// False if the package has to be installed by hand.
     can_install: bool,
@@ -177,21 +179,21 @@ fn newer_version(release: &Release, current: &Version) -> Option<Version> {
     return (version > *current).then_some(version);
 }
 
-/// Gets the list of changes in English. The notes contain a German and an English section.
-fn english_notes(notes: &str) -> String {
+/// Gets the list of changes in one language. The notes contain a German and an English section.
+fn notes_in(notes: &str, language: &str) -> String {
     let mut lines: Vec<&str> = Vec::new();
-    let mut is_english = !notes
+    let mut is_wanted = !notes
         .lines()
-        .any(|line| line.starts_with("## ") && line.trim_end().ends_with("English"));
+        .any(|line| line.starts_with("## ") && line.trim_end().ends_with(language));
 
     for line in notes.lines() {
         if line.starts_with("<!--") || line.starts_with("<details") || line.starts_with("| ") {
-            if is_english {
+            if is_wanted {
                 break;
             }
         } else if line.starts_with("## ") {
-            is_english = line.trim_end().ends_with("English");
-        } else if is_english {
+            is_wanted = line.trim_end().ends_with(language);
+        } else if is_wanted {
             lines.push(line);
         }
     }
@@ -249,7 +251,8 @@ pub async fn check_for_update(
         version: version.to_string(),
         current_version: current.to_string(),
         date: release.published_at,
-        notes: english_notes(release.body.as_deref().unwrap_or("")),
+        notes: notes_in(release.body.as_deref().unwrap_or(""), "English"),
+        notes_de: notes_in(release.body.as_deref().unwrap_or(""), "Deutsch"),
         page_url: release.html_url,
         can_install,
     }));
@@ -484,8 +487,9 @@ mod tests {
     #[test]
     fn only_the_english_changes_are_shown() {
         let notes = "## <img alt=\"DE\"> Deutsch\n\n* Neu\n\n## <img alt=\"GB\"> English\n\n* New\n* Better\n\n<details>\n<summary>x</summary>\n</details>\n\n<!-- gimbo-signature\nx y\n-->";
-        assert_eq!(english_notes(notes), "* New\n* Better");
-        assert_eq!(english_notes("* Only this\n<!-- x -->"), "* Only this");
+        assert_eq!(notes_in(notes, "English"), "* New\n* Better");
+        assert_eq!(notes_in(notes, "Deutsch"), "* Neu");
+        assert_eq!(notes_in("* Only this\n<!-- x -->", "English"), "* Only this");
     }
 
     #[test]

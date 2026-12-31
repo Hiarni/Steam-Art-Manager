@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { AllGrids, Ban, Hide, Recycle, Show, Tag } from "@icons";
   import { gridType, selectedGameAppId } from "@stores/AppState";
@@ -45,7 +46,7 @@
     <div
       class="disabled-tooltip"
       use:AppController.tippy={{
-        content: "Icons can't be applied to games without them right now",
+        content: t("Icons can't be applied to games without them right now"),
         placement: "top",
         onShow: AppController.onTippyShow,
       }}
@@ -67,7 +68,7 @@
           showAllGrids(game.appid);
         }}
         use:AppController.tippy={{
-          content: "Grids",
+          content: t("Grids"),
           placement: "right",
           onShow: AppController.onTippyShow,
         }}
@@ -81,7 +82,7 @@
           toggleHidden(!isHidden);
         }}
         use:AppController.tippy={{
-          content: isHidden ? "Unhide" : "Hide",
+          content: t(isHidden ? "Unhide" : "Hide"),
           placement: "right",
           onShow: AppController.onTippyShow,
         }}
@@ -100,7 +101,7 @@
             AppController.clearCustomNameForGame(game.appid.toString());
           }}
           use:AppController.tippy={{
-            content: "Clear Name",
+            content: t("Clear Name"),
             placement: "right",
             onShow: AppController.onTippyShow,
           }}
@@ -116,7 +117,7 @@
             AppController.clearCustomArtForGame(game.appid.toString());
           }}
           use:AppController.tippy={{
-            content: "Clear Art",
+            content: t("Clear Art"),
             placement: "right",
             onShow: AppController.onTippyShow,
           }}
@@ -132,7 +133,7 @@
             AppController.discardChangesForGame(game.appid.toString());
           }}
           use:AppController.tippy={{
-            content: "Discard Changes",
+            content: t("Discard Changes"),
             placement: "right",
             onShow: AppController.onTippyShow,
           }}
@@ -143,9 +144,9 @@
     </div>
     <GridImage
       {imagePath}
-      altText="{game.name}'s {$gridType} image"
+      altText={t("{0} image for {1}", t($gridType), game.name)}
       {showImage}
-      missingMessage="Missing {$gridType}"
+      missingMessage={t("Missing {0}", t($gridType))}
     />
     <div
       class="name"

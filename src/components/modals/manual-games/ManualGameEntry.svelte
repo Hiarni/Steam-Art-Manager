@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { CheckOutlined, CloseOutlined } from "@icons";
   import { appLibraryCache, unfilteredLibraryCache } from "@stores/AppState";
@@ -13,7 +14,7 @@
 
   let hasSteamArt = $derived(!!$unfilteredLibraryCache[game.appid]);
   let steamArtMsg = $derived(
-    hasSteamArt ? "Existing official art" : "No official art",
+    t(hasSteamArt ? "Existing official art" : "No official art"),
   );
   let hasCustomArt = $derived(
     Object.values(GridTypes).some((type) => {
@@ -27,7 +28,7 @@
     }),
   );
   let customArtMsg = $derived(
-    hasCustomArt ? "Existing custom art" : "No custom art",
+    t(hasCustomArt ? "Existing custom art" : "No custom art"),
   );
 </script>
 
@@ -40,7 +41,7 @@
       onRemove(game);
     }}
     use:AppController.tippy={{
-      content: "Remove this game",
+      content: t("Remove this game"),
       placement: "left",
       onShow: AppController.onTippyShow,
     }}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController, LogController } from "@controllers";
   import { Button } from "@interactables";
   import * as fs from "@tauri-apps/plugin-fs";
@@ -40,7 +41,7 @@
     if (!conflict) {
       $showCleanConflictDialog = false;
       $cleanConflicts = [];
-      $showInfoSnackbar({ message: "Finished cleaning!" });
+      $showInfoSnackbar({ message: t("Finished cleaning!") });
       LogController.log("Finished cleaning!");
       AppController.reloadGrids().then(AppController.updateDeletedShortcutIcons);
     }
@@ -60,7 +61,7 @@
     try {
       await fs.remove(removedPath);
     } catch (e: any) {
-      $showErrorSnackbar({ message: "Failed to delete the grid." });
+      $showErrorSnackbar({ message: t("Failed to delete the grid.") });
       LogController.error(`Failed to delete ${removedPath}. Error: ${e?.message ?? e}`);
       return;
     } finally {
@@ -102,7 +103,7 @@
 </script>
 
 <ModalBody
-  title={`Conflict #${conflictNumber}`}
+  title={t("Conflict #{0}", conflictNumber)}
   {open}
   onClose={() => {
     open = false;
@@ -111,7 +112,7 @@
 >
   {#snippet body()}
     <div class="content">
-      <div class="description">Choose which grid you would like to keep.</div>
+      <div class="description">{t("Choose which grid you would like to keep.")}</div>
       <div class="images {conflictGridType}">
         <div class="split">
           <div class="img-cont">
@@ -176,7 +177,7 @@
   {/snippet}
   {#snippet controls()}
     <Button
-      label={`Keep ${conflictGridType === "hero" ? "Top" : "Left"}`}
+      label={t(conflictGridType === "hero" ? "Keep Top" : "Keep Left")}
       onClick={() => {
         deleteGrid(true);
       }}
@@ -184,14 +185,14 @@
       width="30%"
     />
     <Button
-      label={`Keep ${conflictGridType === "hero" ? "Bottom" : "Right"}`}
+      label={t(conflictGridType === "hero" ? "Keep Bottom" : "Keep Right")}
       onClick={() => {
         deleteGrid(false);
       }}
       disabled={isRemoving}
       width="30%"
     />
-    <Button label="Keep Both" onClick={keepBoth} width="30%" />
+    <Button label={t("Keep Both")} onClick={keepBoth} width="30%" />
   {/snippet}
 </ModalBody>
 

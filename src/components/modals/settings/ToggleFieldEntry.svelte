@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { Bug, Flask } from "@icons";
   import { Toggle } from "@interactables";
@@ -48,12 +49,12 @@
       <div
         class="feature-notice"
         use:AppController.tippy={{
-          content: "This is a Steam issue and will be removed once fixed.",
+          content: t("This is a Steam issue and will be removed once fixed."),
           placement: "top",
           onShow: AppController.onTippyShow,
         }}
       >
-        <div class="steam-bug-warning">Steam</div>
+        <div class="steam-bug-warning">{t("Steam")}</div>
         <Bug fill="yellow" width="1rem" />
       </div>
     {/if}
@@ -61,12 +62,12 @@
       <div
         class="feature-notice"
         use:AppController.tippy={{
-          content: "This is feature is experimental, you may run into bugs.",
+          content: t("This is feature is experimental, you may run into bugs."),
           placement: "top",
           onShow: AppController.onTippyShow,
         }}
       >
-        <div class="experimental-warning">Experimental</div>
+        <div class="experimental-warning">{t("Experimental")}</div>
         <Flask fill="var(--link-color)" width="1rem" />
       </div>
     {/if}

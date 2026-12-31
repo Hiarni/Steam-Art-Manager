@@ -1,3 +1,4 @@
+import type { Language } from "@i18n";
 import type { CleanGridsPreset, GameStruct, GridTypesOptionalMap, MainWindowPanels, ManageManualGamesMethod } from "./SARM";
 import type { SGDBImage } from "./SGDB";
 
@@ -47,6 +48,7 @@ export type Settings = {
   userSelectedGrids: Record<string, GridTypesOptionalMap<SGDBImage[]>>,
   
   theme: number,
+  language: Language,
   showHiddenGames: boolean,
   onlyShowInstalled: boolean,
   onlyShowMissing: boolean,

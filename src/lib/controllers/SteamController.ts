@@ -1,3 +1,4 @@
+import { t } from "@i18n";
 import { path } from "@tauri-apps/api";
 import * as fs from "@tauri-apps/plugin-fs";
 import { fetch } from "@tauri-apps/plugin-http";
@@ -141,7 +142,7 @@ export class SteamController {
     } else {
       const err = SteamController.xmlParser.parse(await res.text());
 
-      get(showErrorSnackbar)({ message: "Check your Steam API Key" });
+      get(showErrorSnackbar)({ message: t("Check your Steam API Key") });
       LogController.warn(`Error loading games from the Steam API: Status ${res.status}. Message: ${JSON.stringify(err)}. User should check their Steam API Key.`);
       return [];
     }
@@ -185,7 +186,7 @@ export class SteamController {
       }
     }
     
-    DialogController.showProgressModal("Fetching games", "Loading games listed on your localconfig.vdf...");
+    DialogController.showProgressModal(t("Fetching games"), t("Loading games listed on your localconfig.vdf..."));
     let localConfigData: Record<string, LocalConfigEntry>;
     try {
       localConfigData = await this.filterByLocalConfig();
@@ -220,7 +221,7 @@ export class SteamController {
    */
   private static async getSteamAppsFromClient(): Promise<GameStruct[]> {
     const userId = get(activeUserId);
-    DialogController.showProgressModal("Fetching Games", "Loading games from Steam Client...");
+    DialogController.showProgressModal(t("Fetching Games"), t("Loading games from Steam Client..."));
 
     try {
       const apps = await CEFInjectionController.getApps();
@@ -290,7 +291,7 @@ export class SteamController {
 
     const libraryCacheDir = await RustInterop.getLibraryCacheDirectory();
     if (libraryCacheDir.startsWith("DNE")) {
-      await DialogController.message("LibraryCache Did Not Exist!", "ERROR", `SARM was unable to read your librarycache folder. The path ${libraryCacheDir.substring(3)} did not exist. Please open Steam and go to the library tab so it caches a few game grids.`, "Ok");
+      await DialogController.message(t("LibraryCache Did Not Exist!"), "ERROR", t("SARM was unable to read your librarycache folder. The path {0} did not exist. Please open Steam and go to the library tab so it caches a few game grids.", libraryCacheDir.substring(3)), t("Ok"));
       await exit(0);
     }
 
@@ -338,11 +339,11 @@ export class SteamController {
 
     if (manualGames.length !== originalManualGames.length) {
       manualSteamGames.set(structuredClone(manualGames));
-      get(showErrorSnackbar)({ message: `Removed ${Math.abs(manualGames.length - originalManualGames.length)} duplicate manual games!` });
+      get(showErrorSnackbar)({ message: t("Removed {0} duplicate manual games!", Math.abs(manualGames.length - originalManualGames.length)) });
     }
     
     if (games.length === 0 && structuredShortcuts.length === 0) {
-      get(showErrorSnackbar)({ message: "Failed to load games" });
+      get(showErrorSnackbar)({ message: t("Failed to load games") });
     }
   }
 }

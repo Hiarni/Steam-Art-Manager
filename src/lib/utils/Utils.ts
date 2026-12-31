@@ -1,6 +1,8 @@
+import { t } from "@i18n";
 import { DialogController, LogController, RustInterop } from "@controllers";
 import { canSave, steamInstallPath } from "@stores/AppState";
 import { showSteamPathModal, steamPathModalClose } from "@stores/Modals";
+import { GridTypes } from "@types";
 import { exit, relaunch } from "@tauri-apps/plugin-process";
 import { get } from "svelte/store";
 
@@ -95,7 +97,7 @@ export async function steamDialogSequence(): Promise<void> {
   // * We need to use the async here because we resolve the promise in a modal callback.
   // eslint-disable-next-line no-async-promise-executor
   return new Promise<void>(async (resolve) => {
-    const hasSteamInstalled = await DialogController.ask("Steam Not Found", "WARNING", "SARM could not locate Steam. Do you have it installed?", "Yes", "No");
+    const hasSteamInstalled = await DialogController.ask(t("Steam Not Found"), "WARNING", t("SARM could not locate Steam. Do you have it installed?"), t("Yes"), t("No"));
 
     if (hasSteamInstalled) {
       showSteamPathModal.set(true);
@@ -104,7 +106,7 @@ export async function steamDialogSequence(): Promise<void> {
         resolve();
       });
     } else {
-      await DialogController.message("SARM Could Not Initialize", "ERROR", "Please install Steam and login once, then restart SARM.", "Ok");
+      await DialogController.message(t("SARM Could Not Initialize"), "ERROR", t("Please install Steam and login once, then restart SARM."), t("Ok"));
       await exit(0);
       resolve();
     }
@@ -128,7 +130,7 @@ export async function findSteamPath(savedInstallPath: string): Promise<void> {
     const returnedInstallPath = await RustInterop.addSteamToScope();
 
     if (returnedInstallPath === "") {
-      await DialogController.message("Unrecoverable Error", "ERROR", "A Steam installation was found but could not be added to scope. Please restart, and if the problem persists, open an issue on SARM's GitHub repository.", "Ok");
+      await DialogController.message(t("Unrecoverable Error"), "ERROR", t("A Steam installation was found but could not be added to scope. Please restart, and if the problem persists, open an issue on SARM's GitHub repository."), t("Ok"));
       await exit(0);
     } else if (returnedInstallPath === "DNE") {
       await steamDialogSequence();
@@ -146,11 +148,11 @@ export async function restartApp(saveChanges?: () => Promise<boolean>, messageOn
   const canSaveChanges = get(canSave)
   
   if (canSaveChanges && saveChanges) {
-    const shouldSave = await DialogController.ask("Warning!", "WARNING", "You have unsaved changes, do you want to save? All changes will be lost if you do not.", "Save", "Don't Save");
+    const shouldSave = await DialogController.ask(t("Warning!"), "WARNING", t("You have unsaved changes, do you want to save? All changes will be lost if you do not."), t("Save"), t("Don't Save"));
     
     if (shouldSave && !(await saveChanges())) return;
   } else if (messageOnNoChanges) {
-    await DialogController.message("Restart Needed", "INFO", "Steam Art Manager will now restart.", "Ok");
+    await DialogController.message(t("Restart Needed"), "INFO", t("Steam Art Manager will now restart."), t("Ok"));
   }
   
   LogController.log("Reloading...");
@@ -203,3 +205,11 @@ export async function validateSteamPath(steamPath: string): Promise<boolean> {
 //     return false;
 //   }
 // }
+
+/**
+ * Gets the plural of a grid type in English.
+ * @param gridType The type of grid.
+ */
+export function gridTypePlural(gridType: GridTypes): string {
+  return gridType === GridTypes.HERO ? "Heroes" : `${gridType}s`;
+}

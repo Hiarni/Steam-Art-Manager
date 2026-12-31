@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { VirtualList } from "@layout";
   import { currentPlatform } from "@stores/AppState";
   import type { GameStruct } from "@types";
@@ -35,7 +36,7 @@
     </VirtualList>
   {:else}
     <div class="message">
-      No {$currentPlatform} games found.
+      {t("No {0} games found.", t($currentPlatform))}
     </div>
   {/if}
 </div>

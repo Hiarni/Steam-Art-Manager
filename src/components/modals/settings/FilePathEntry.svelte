@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { Asterisk } from "@icons";
   import { FileButton, TextInput } from "@interactables";
@@ -75,7 +76,7 @@
         <div
           class="tooltip-cont"
           use:AppController.tippy={{
-            content: "This setting is required",
+            content: t("This setting is required"),
             placement: "top",
             onShow: AppController.onTippyShow,
           }}
@@ -89,13 +90,13 @@
   </div>
   <div class="inputs">
     <TextInput
-      placeholder={"~/something/something"}
+      placeholder={t("~/something/something")}
       onChange={changeWrapper}
       width="11.75rem"
       bind:value
     />
     <FileButton
-      label="Select Folder"
+      label={t("Select Folder")}
       tooltipPosition={"right"}
       onChange={(value) => dialogChangeWrapper(value)}
     />
@@ -104,7 +105,7 @@
       {#if isValid}
         <div class="valid-value">{validPathMessage}</div>
       {:else}
-        <div class="invalid-value">The chosen path is not valid!</div>
+        <div class="invalid-value">{t("The chosen path is not valid!")}</div>
       {/if}
     {/if}
   </div>
@@ -112,14 +113,14 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="description" onclick={clickListener}>
     <div class="part">
-      <b>Usage:</b><br />
+      <b>{t("Usage:")}</b><br />
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       {@html description}<br />
     </div>
 
     {#if notes !== ""}
       <div class="part">
-        <b>Notes:</b><br />
+        <b>{t("Notes:")}</b><br />
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
         {@html notes}
       </div>

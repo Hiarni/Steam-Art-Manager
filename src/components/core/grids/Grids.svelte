@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController, CacheController } from "@controllers";
   import { Check, Edit, Options, Position, Steam, Upload } from "@icons";
   import { DropDown, IconButton, Menu } from "@interactables";
@@ -45,9 +46,11 @@
   let apiKeyUnsub: Unsubscriber;
 
   let availableSteamGridGames = $state([{ label: "None", data: "None" }]);
-  let steamGridTypes = Object.values(GridTypes).map((gridType) => {
-    return { label: gridType, data: gridType };
-  });
+  let steamGridTypes = $derived(
+    Object.values(GridTypes).map((gridType) => {
+      return { label: t(gridType), data: gridType };
+    }),
+  );
   let hasCustomName = $derived(
     $selectedGameAppId !== "" ? !!$customGameNames[$selectedGameAppId] : false,
   );
@@ -64,22 +67,22 @@
 
   let menuOptions = $derived([
     {
-      label: "View Original Grids",
+      label: t("View Original Grids"),
       icon: Steam,
       onClick: () => {
         $showOriginalGridsModal = true;
       },
     },
     {
-      label: "Set Logo Position",
+      label: t("Set Logo Position"),
       icon: Position,
       onClick: () => {
         $showLogoPositionModal = true;
       },
     },
-    { label: "Upload Local Art", icon: Upload, onClick: prompUserForArt },
+    { label: t("Upload Local Art"), icon: Upload, onClick: prompUserForArt },
     {
-      label: "Show Selected Grids",
+      label: t("Show Selected Grids"),
       icon: $showCachedGrids ? Check : undefined,
       onClick: () => {
         $showCachedGrids = !$showCachedGrids;
@@ -109,7 +112,7 @@
    */
   async function prompUserForArt(): Promise<void> {
     const file = await dialog.open({
-      title: "Select your game art",
+      title: t("Select your game art"),
       filters: [
         {
           name: "images",
@@ -218,7 +221,7 @@
 
 <Pane minSize={20} size={$gridsSize}>
   <div class="inner">
-    <SectionTitle title="Grids" />
+    <SectionTitle title={t("Grids")} />
 
     <div
       class="content"
@@ -228,22 +231,26 @@
         <div class="controls">
           {#if !windowWidth || windowWidth >= 1265}
             <DropDown
-              label="Browsing"
-              options={availableSteamGridGames}
+              label={t("Browsing")}
+              options={availableSteamGridGames.map((game) =>
+                game.data === "None" ? { ...game, label: t("None") } : game,
+              )}
               width={"8.125rem"}
               bind:value={$selectedSteamGridGameId}
               disabled={$needsSGDBAPIKey}
             />
           {:else}
             <DropDown
-              options={availableSteamGridGames}
+              options={availableSteamGridGames.map((game) =>
+                game.data === "None" ? { ...game, label: t("None") } : game,
+              )}
               width={"12.5rem"}
               bind:value={$selectedSteamGridGameId}
               disabled={$needsSGDBAPIKey}
             />
           {/if}
           <IconButton
-            label="Customize Search"
+            label={t("Customize Search")}
             onClick={handleCustomNameInput}
             tooltipPosition={"top"}
             disabled={$selectedGameAppId === "" || $needsSGDBAPIKey}
@@ -256,7 +263,7 @@
 
         {#if !windowWidth || windowWidth >= 1265}
           <DropDown
-            label="Type"
+            label={t("Type")}
             options={steamGridTypes}
             width={"8.125rem"}
             showTooltip={false}
@@ -273,7 +280,7 @@
 
         <div class="buttons-cont">
           <Menu
-            label="Grid Options"
+            label={t("Grid Options")}
             options={menuOptions}
             disabled={$selectedGameAppId === ""}
           >
@@ -298,22 +305,21 @@
               {/key}
             {:else}
               <div class="message">
-                Select a game to start managing your art!
+                {t("Select a game to start managing your art!")}
               </div>
             {/if}
           {:else}
             <div class="message">
-              Please set your API key to use SteamGridDB.
+              {t("Please set your API key to use SteamGridDB.")}
             </div>
           {/if}
         {:else}
           <div class="message">
-            You're currently offline. In order to go online and access
-            SteamGridDB, try hitting the "Go Online" button below.
+            {t("You're currently offline. In order to go online and access SteamGridDB, try hitting the \"Go Online\" button below.")}
           </div>
         {/if}
       {:else}
-        <div class="message">Initializing...</div>
+        <div class="message">{t("Initializing...")}</div>
       {/if}
     </div>
   </div>

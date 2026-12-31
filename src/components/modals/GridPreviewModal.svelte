@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import MarkDownIt from "markdown-it";
 
   import { AppController } from "@controllers";
@@ -95,7 +96,7 @@
             class:visible={$gridType === GridTypes.HERO}
           >
             <IconButton
-              label="Show Steam Cropping"
+              label={t("Show Steam Cropping")}
               tooltipPosition="right"
               onClick={() => {
                 showHeroCropping = !showHeroCropping;
@@ -112,7 +113,11 @@
               src={$gridType === GridTypes.ICON
                 ? $gridModalInfo?.thumb?.toString()
                 : $gridModalInfo?.url?.toString()}
-              alt="{$gridModalInfo?.author?.name}'s {$gridType} image"
+              alt={t(
+                "{0} image by {1}",
+                t($gridType),
+                $gridModalInfo?.author?.name ?? "",
+              )}
               style="max-width: {PREVIEW_GRID_DIMENSIONS.widths[
                 $gridType
               ]}rem; max-height: {PREVIEW_GRID_DIMENSIONS.heights[
@@ -128,7 +133,11 @@
                 src={$gridType === GridTypes.ICON
                   ? $gridModalInfo?.thumb?.toString()
                   : $gridModalInfo?.url?.toString()}
-                alt="{$gridModalInfo?.author?.name}'s {$gridType} image"
+                alt={t(
+                "{0} image by {1}",
+                t($gridType),
+                $gridModalInfo?.author?.name ?? "",
+              )}
               />
             </div>
             <svg
@@ -184,10 +193,10 @@
                 fill="#e4e4e4"
                 style="text-shadow: rgb(0, 0, 0) 0px 0px 4px;"
               >
-                <text x="50%" y="7.55%">VISIBILITY DEPENDS ON WINDOW SIZE</text>
-                <text x="50%" y="44.6%">ALWAYS VISIBLE</text>
+                <text x="50%" y="7.55%">{t("VISIBILITY DEPENDS ON WINDOW SIZE")}</text>
+                <text x="50%" y="44.6%">{t("ALWAYS VISIBLE")}</text>
                 <text x="50%" y="92.5%"
-                  >ONLY VISIBLE BEHIND TRANSLUCENT BAR</text
+                  >{t("ONLY VISIBLE BEHIND TRANSLUCENT BAR")}</text
                 >
               </g>
             </svg>
@@ -200,17 +209,26 @@
             <div class="pfp">
               <img
                 src={$gridModalInfo?.author?.avatar?.toString()}
-                alt="{$gridModalInfo?.author?.name}'s profile picture"
+                alt={t(
+                "Profile picture of {0}",
+                $gridModalInfo?.author?.name ?? "",
+              )}
               />
             </div>
             <div class="name">{$gridModalInfo?.author?.name}</div>
           </div>
-          <div class="label-small">Style: {$gridModalInfo?.style}</div>
           <div class="label-small">
-            Dimensions: {$gridModalInfo?.width}x{$gridModalInfo?.height}
+            {t("Style: {0}", t($gridModalInfo?.style ?? ""))}
+          </div>
+          <div class="label-small">
+            {t(
+              "Dimensions: {0}x{1}",
+              $gridModalInfo?.width ?? 0,
+              $gridModalInfo?.height ?? 0,
+            )}
           </div>
           {#if $gridModalInfo?.notes}
-            <div class="label">Notes:</div>
+            <div class="label">{t("Notes:")}</div>
             <div class="border"></div>
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -222,7 +240,7 @@
           {/if}
         </div>
         <div class="buttons">
-          <Button label="Apply" onClick={applyGrid} width="100%" />
+          <Button label={t("Apply")} onClick={applyGrid} width="100%" />
         </div>
       </div>
     </div>

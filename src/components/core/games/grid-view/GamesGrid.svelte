@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { GridLoadingSkeleton, VirtualGrid } from "@layout";
   import {
     currentPlatform,
@@ -65,7 +66,7 @@
     </VirtualGrid>
   {:else}
     <div class="message">
-      No {$currentPlatform} games found.
+      {t("No {0} games found.", t($currentPlatform))}
     </div>
   {/if}
 </div>

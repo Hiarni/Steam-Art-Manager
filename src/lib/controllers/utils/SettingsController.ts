@@ -1,3 +1,4 @@
+import { language, t } from "@i18n";
 /**
  * Steam Art Manager is a tool for setting the artwork of your Steam library.
  * Copyright (C) 2024 Travis Lane (Tormak)
@@ -102,7 +103,7 @@ export class SettingsController {
       }
     }
 
-    await DialogController.message("Can't Read Your Settings", "ERROR", `Another program might be using ${filePath}. Please close it and start Steam Art Manager again.`, "Ok");
+    await DialogController.message(t("Can't Read Your Settings"), "ERROR", t("Another program might be using {0}. Please close it and start Steam Art Manager again.", filePath), t("Ok"));
     await exit(0);
     return "";
   }
@@ -326,10 +327,10 @@ export class SettingsController {
 
     if (Object.keys(users).length === 0) {
       await DialogController.message(
-        "No Steam Users Found",
+        t("No Steam Users Found"),
         "ERROR",
-        "No Steam users were found while reading the loginusers file. Typically this is because you have not logged in to Steam yet. Please log in at least once, then restart SARM.",
-        "Ok",
+        t("No Steam users were found while reading the loginusers file. Typically this is because you have not logged in to Steam yet. Please log in at least once, then restart SARM."),
+        t("Ok"),
       );
       LogController.error("Expected to find at least 1 Steam user but found 0.");
       await exit(0);
@@ -368,6 +369,10 @@ export class SettingsController {
   }
 
   private static async setStores(): Promise<void> {
+    const languageSetting = SettingsController.settings.language;
+    SettingsController.oldValues["language"] = languageSetting;
+    language.set(languageSetting);
+
     const themeSetting = SettingsController.settings.theme;
     SettingsController.oldValues["theme"] = themeSetting;
     theme.set(themeSetting);
@@ -395,7 +400,7 @@ export class SettingsController {
 
     const activeUserId = await SettingsController.loadUserSettings();
     if (activeUserId === "0") {
-      get(showInfoSnackbar)({ message: "User id was 0, try opening steam then restart the SARM" });
+      get(showInfoSnackbar)({ message: t("User id was 0, try opening steam then restart the SARM") });
       LogController.error("User id was 0, try opening steam then restart the SARM");
     } else {
       const sgdbKeySetting = SettingsController.settings.steamGridDbApiKey;
@@ -530,11 +535,11 @@ export class SettingsController {
   
           if (oldValueDefined && SettingsController.oldValues["steamInstallPath"] !== "") {
             const shouldReloadGames = await DialogController.ask(
-              "Steam Install Path Changed",
+              t("Steam Install Path Changed"),
               "WARNING",
-              `A change to your Steam install path was detected, would you like to reload your games?${get(canSave) ? " Your unsaved changes will be lost." : ""}`,
-              "Yes",
-              "No"
+              t("A change to your Steam install path was detected, would you like to reload your games?") + (get(canSave) ? ` ${t("Your unsaved changes will be lost.")}` : ""),
+              t("Yes"),
+              t("No")
             );
   
             if (shouldReloadGames) {
@@ -551,6 +556,7 @@ export class SettingsController {
       customGameNames.subscribe(SettingsController.setOnChange("customGameNames")),
   
       theme.subscribe(SettingsController.setOnChange("theme")),
+      language.subscribe(SettingsController.setOnChange("language")),
       debugMode.subscribe(SettingsController.setOnChange("debugMode")),
       useCEFInjection.subscribe(SettingsController.setOnChange("useCEFInjection")),
       appTypes.subscribe(SettingsController.setOnChange("appTypes")),

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { Button, DropDown } from "@interactables";
   import {
@@ -15,8 +16,8 @@
 
   let open = $state(true);
   let presets = [
-    { label: "Clean", data: "clean" },
-    { label: "Custom", data: "custom" },
+    { label: t("Clean"), data: "clean" },
+    { label: t("Custom"), data: "custom" },
   ];
 
   let selectedGameIds: string[] = $state([]);
@@ -45,7 +46,7 @@
 </script>
 
 <ModalBody
-  title={"Clean Grids"}
+  title={t("Clean Grids")}
   {open}
   onClose={() => {
     open = false;
@@ -55,24 +56,22 @@
   {#snippet body()}
     <div class="content">
       <div class="description">
-        Here you can tidy up your custom artwork.<br />
+        {t("Here you can tidy up your custom artwork.")}<br />
         <ul>
           <li>
-            <b>Clean</b>: Deletes grids for games that don't exist (ex: demos,
-            deleted non steam games, etc)
+            <b>{t("Clean")}</b>{t(": Deletes grids for games that don't exist (ex: demos, deleted non steam games, etc)")}
           </li>
           <li>
-            <b>Custom</b>: Allows you to customize which games you want to
-            delete the grids for.
+            <b>{t("Custom")}</b>{t(": Allows you to customize which games you want to delete the grids for.")}
           </li>
         </ul>
       </div>
       <div class="options">
         <DropDown
-          label={"Preset"}
+          label={t("Preset")}
           options={presets}
           bind:value={$selectedCleanGridsPreset}
-          width="6.25rem"
+          width="7.5rem"
           showTooltip={false}
         />
       </div>
@@ -89,8 +88,8 @@
     </div>
   {/snippet}
   {#snippet controls()}
-    <Button label="Cancel" onClick={cancel} width="48.5%" />
-    <Button label="Clean" onClick={cleanGrids} width="48.5%" />
+    <Button label={t("Cancel")} onClick={cancel} width="48.5%" />
+    <Button label={t("Clean")} onClick={cleanGrids} width="48.5%" />
   {/snippet}
 </ModalBody>
 

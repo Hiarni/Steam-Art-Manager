@@ -1,3 +1,4 @@
+import { t } from "@i18n";
 /**
  * Steam Art Manager is a tool for setting the artwork of your Steam library.
  * Copyright (C) 2024 Travis Lane (Tormak)
@@ -93,7 +94,7 @@ export class AppController {
     try {
       await SteamController.getUserApps();
     } catch (e: any) {
-      get(showErrorSnackbar)({ message: "Failed to load games" });
+      get(showErrorSnackbar)({ message: t("Failed to load games") });
       LogController.error(`Failed to load games. Error: ${e?.message ?? e}`);
       canSave.set(AppController.hasUnsavedChanges());
     } finally {
@@ -116,7 +117,7 @@ export class AppController {
     try {
       return await AppController.writeChanges();
     } catch (e: any) {
-      get(showErrorSnackbar)({ message: "Changes failed." });
+      get(showErrorSnackbar)({ message: t("Changes failed.") });
       LogController.error(`Changes failed. ${e?.message ?? e}`);
       return false;
     } finally {
@@ -255,7 +256,7 @@ export class AppController {
     AppController.applySavedImages(changedPaths, libraryCache, shortcuts, succeeded);
 
     if (!succeeded) {
-      get(showErrorSnackbar)({ message: "Changes failed." });
+      get(showErrorSnackbar)({ message: t("Changes failed.") });
       LogController.error(`Changes failed. ${result.error}`);
       // ? Some icons might have been written nevertheless.
       originalSteamShortcuts.set(Object.values(await RustInterop.readShortcutsVdf(userId.toString())));
@@ -272,10 +273,10 @@ export class AppController {
     const skippedIcons = changedPaths.filter((path) => path.targetPath === "REMOVE" && path.sourcePath !== "REMOVE");
 
     if (skippedIcons.length > 0) {
-      get(showErrorSnackbar)({ message: `Saved, but ${skippedIcons.length} icon(s) can't be set` });
+      get(showErrorSnackbar)({ message: t("Saved, but {0} icon(s) can't be set", skippedIcons.length) });
       LogController.warn(`Steam has no icon to replace for: ${skippedIcons.map((path) => path.appId).join(", ")}.`);
     } else {
-      get(showInfoSnackbar)({ message: "Changes saved" });
+      get(showInfoSnackbar)({ message: t("Changes saved") });
     }
     LogController.log("Saved changes.");
 
@@ -289,7 +290,7 @@ export class AppController {
    */
   static discardChanges(): void {
     if (AppController.isSaving) {
-      get(showErrorSnackbar)({ message: "Your changes are being saved" });
+      get(showErrorSnackbar)({ message: t("Your changes are being saved") });
       return;
     }
 
@@ -302,7 +303,7 @@ export class AppController {
     const originalLogoCache = get(originalLogoPositions);
     steamLogoPositions.set(structuredClone(originalLogoCache));
 
-    get(showInfoSnackbar)({ message: "Changes discarded" });
+    get(showInfoSnackbar)({ message: t("Changes discarded") });
     LogController.log("Discarded changes.");
     
     canSave.set(false);
@@ -313,11 +314,11 @@ export class AppController {
    * ! Logging incomplete.
    */
   static async clearCachedGrids(): Promise<void> {
-    const choice = await DialogController.ask("This Action can't be Undone!", "WARNING", "Clearing your cache will permanently delete these images. Are you sure?", "Yes", "No");
+    const choice = await DialogController.ask(t("This Action can't be Undone!"), "WARNING", t("Clearing your cache will permanently delete these images. Are you sure?"), t("Yes"), t("No"));
 
     if (choice) {
       await CacheController.invalidateSelectedCache();
-      get(showInfoSnackbar)({ message: "Selected cache cleared" });
+      get(showInfoSnackbar)({ message: t("Selected cache cleared") });
     }
   }
 
@@ -327,7 +328,7 @@ export class AppController {
    */
   static discardChangesForGame(appId: string): void {
     if (AppController.isSaving) {
-      get(showErrorSnackbar)({ message: "Your changes are being saved" });
+      get(showErrorSnackbar)({ message: t("Your changes are being saved") });
       return;
     }
 
@@ -361,7 +362,7 @@ export class AppController {
     }
     steamLogoPositions.set(structuredClone(logoPositionCache));
 
-    get(showInfoSnackbar)({ message: "Changes discarded" });
+    get(showInfoSnackbar)({ message: t("Changes discarded") });
     LogController.log(`Discarded changes for ${appId}.`);
     
     canSave.set(AppController.hasUnsavedChanges());
@@ -393,7 +394,7 @@ export class AppController {
     };
     appLibraryCache.set(structuredClone(appCache));
 
-    get(showInfoSnackbar)({ message: "Cleared grids" });
+    get(showInfoSnackbar)({ message: t("Cleared grids") });
     LogController.log(`Cleared grids for ${appId}.`);
     
     canSave.set(true);
@@ -599,7 +600,7 @@ export class AppController {
   private static areGamesLoaded(): boolean {
     if (!get(loadingGames) && SteamController.knownSteamAppIds.length > 0) return true;
 
-    get(showErrorSnackbar)({ message: "Your games aren't loaded yet" });
+    get(showErrorSnackbar)({ message: t("Your games aren't loaded yet") });
     LogController.warn("The list of games is not loaded.");
     return false;
   }
@@ -610,7 +611,7 @@ export class AppController {
    */
   static async importGrids(): Promise<void> {
     if (get(loadingGames)) {
-      get(showErrorSnackbar)({ message: "Your games aren't loaded yet" });
+      get(showErrorSnackbar)({ message: t("Your games aren't loaded yet") });
       return;
     }
 
@@ -625,7 +626,7 @@ export class AppController {
     try {
       [ succeeded, iconsToSet ] = await RustInterop.importGridsFromZip(get(activeUserId).toString(), shortcutIdsMap);
     } catch (e: any) {
-      get(showErrorSnackbar)({ message: "Import failed." });
+      get(showErrorSnackbar)({ message: t("Import failed.") });
       LogController.error(`Import failed. ${e}`);
       // ? Some images might have been imported nevertheless.
       await AppController.reloadGrids();
@@ -654,7 +655,7 @@ export class AppController {
         return;
       }
 
-      get(showInfoSnackbar)({ message: "Import successful" });
+      get(showInfoSnackbar)({ message: t("Import successful") });
       LogController.log("Successfully imported user's grids.");
     } else {
       LogController.log("Import grids cancelled.");
@@ -667,7 +668,7 @@ export class AppController {
    */
   static async exportGrids(): Promise<void> {
     if (get(loadingGames)) {
-      get(showErrorSnackbar)({ message: "Your games aren't loaded yet" });
+      get(showErrorSnackbar)({ message: t("Your games aren't loaded yet") });
       return;
     }
 
@@ -689,13 +690,13 @@ export class AppController {
     try {
       numSkipped = await RustInterop.exportGridsToZip(get(activeUserId).toString(), platformIdMap, shortcutNamesMap);
     } catch (e: any) {
-      get(showErrorSnackbar)({ message: "Export failed." });
+      get(showErrorSnackbar)({ message: t("Export failed.") });
       LogController.error(`Export failed. ${e}`);
       return;
     }
 
     if (numSkipped !== null) {
-      get(showInfoSnackbar)({ message: numSkipped === 0 ? "Export successful" : `Exported, skipped ${numSkipped} image(s) of unknown games` });
+      get(showInfoSnackbar)({ message: numSkipped === 0 ? t("Export successful") : t("Exported, skipped {0} image(s) of unknown games", numSkipped) });
       LogController.log("Successfully exported user's grids.");
     } else {
       LogController.log("Export grids cancelled.");
@@ -729,11 +730,11 @@ export class AppController {
 
       if (!SteamController.knowsAllApps) {
         const shouldContinue = await DialogController.ask(
-          "Your List of Games Might Be Incomplete",
+          t("Your List of Games Might Be Incomplete"),
           "WARNING",
-          "Steam Art Manager could only find games that you have already played. Artwork of all other games will be permanently deleted. Going online with a Steam API key gives you the full list. Do you want to continue?",
-          "Yes",
-          "No"
+          t("Steam Art Manager could only find games that you have already played. Artwork of all other games will be permanently deleted. Going online with a Steam API key gives you the full list. Do you want to continue?"),
+          t("Yes"),
+          t("No")
         );
         if (!shouldContinue) return;
       }
@@ -755,13 +756,13 @@ export class AppController {
     await AppController.updateDeletedShortcutIcons();
 
     if ("error" in conflicts) {
-      get(showErrorSnackbar)({ message: "Cleaning failed." });
+      get(showErrorSnackbar)({ message: t("Cleaning failed.") });
       LogController.error(`Cleaning failed. ${conflicts.error}`);
     } else if (conflicts.length > 0) {
       cleanConflicts.set(conflicts);
       showCleanConflictDialog.set(true);
     } else {
-      get(showInfoSnackbar)({ message: "Finished cleaning" });
+      get(showInfoSnackbar)({ message: t("Finished cleaning") });
       LogController.log("Finished cleaning");
     }
   }
@@ -802,10 +803,10 @@ export class AppController {
     LogController.log("Attempting to go online...");
     if (navigator.onLine) {
       isOnline.set(true);
-      get(showInfoSnackbar)({ message: "Now Online" });
+      get(showInfoSnackbar)({ message: t("Now Online") });
       LogController.log("Attempted succeeded. Now online.");
     } else {
-      get(showErrorSnackbar)({ message: "Can't go online." });
+      get(showErrorSnackbar)({ message: t("Can't go online.") });
       LogController.log("Attempt failed. Continuing in offline mode.");
     }
   }
@@ -826,11 +827,11 @@ export class AppController {
   static async promptOffline(): Promise<boolean> {
     LogController.log("Notifying user that they are offline...");
     return await DialogController.ask(
-      "No Internet Connection",
+      t("No Internet Connection"),
       "WARNING",
-      "You are offline. Steam Art Manager won't work properly/fully. Do you want to continue?",
-      "Yes",
-      "No"
+      t("You are offline. Steam Art Manager won't work properly/fully. Do you want to continue?"),
+      t("Yes"),
+      t("No")
     );
   }
 
@@ -846,11 +847,11 @@ export class AppController {
 
     if (userId !== oldUserId) {
       const shouldContinue = await DialogController.ask(
-        "Confirm user change",
+        t("Confirm user change"),
         "WARNING",
-        "Switching users will discard your changes, are you sure you want to continue?",
-        "Yes",
-        "No"
+        t("Switching users will discard your changes, are you sure you want to continue?"),
+        t("Yes"),
+        t("No")
       );
 
       if (shouldContinue) {
@@ -873,10 +874,10 @@ export class AppController {
           steamKey.set("");
           needsSteamKey.set(true);
           await DialogController.message(
-            "Missing Steam API Key",
+            t("Missing Steam API Key"),
             "INFO",
-            "No Steam Key found for this user. Consider adding one in settings.",
-            "Close"
+            t("No Steam Key found for this user. Consider adding one in settings."),
+            t("Close")
           );
         }
 

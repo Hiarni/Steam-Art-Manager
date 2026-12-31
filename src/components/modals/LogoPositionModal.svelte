@@ -16,6 +16,7 @@
  along with this program. If not, see <https://www.gnu.org/licenses/>
  -->
 <script lang="ts">
+  import { t } from "@i18n";
   import { AppController } from "@controllers";
   import { Button, DropDown, Slider } from "@interactables";
   import {
@@ -58,7 +59,7 @@
   ];
   const dropdownOptions = anchorPos.map((anchorPos: LogoPinPositions) => {
     return {
-      label: anchorPos.split(/(?=[A-Z])/).join(" "),
+      label: t(anchorPos.split(/(?=[A-Z])/).join(" ")),
       data: anchorPos,
     };
   });
@@ -227,7 +228,7 @@
 </script>
 
 <ModalBody
-  title={`Set Logo Position for ${game?.name}`}
+  title={t("Set Logo Position for {0}", game?.name ?? "")}
   {open}
   onClose={() => {
     open = false;
@@ -246,7 +247,7 @@
             {#if heroPath !== ""}
               <img
                 src={heroPath}
-                alt="Hero image for {game?.name}"
+                alt={t("{0} image for {1}", "Hero", game?.name ?? "")}
                 style="max-width: {widths.Hero}rem; max-height: {heights.Hero}rem; width: auto; height: auto;"
               />
             {/if}
@@ -265,21 +266,21 @@
           <img
             in:fade={IMAGE_FADE_OPTIONS}
             src={logoPath}
-            alt="Logo image for {game?.name}"
+            alt={t("{0} image for {1}", "Logo", game?.name ?? "")}
             style="max-height: 100%; max-width: 100%; width: auto; height: auto;"
           />
         </div>
       </div>
       <div class="interactables">
         <div class="logo-size">
-          <Slider label="Width" bind:value={logoWidth} width="12.5rem" />
+          <Slider label={t("Width")} bind:value={logoWidth} width="12.5rem" />
         </div>
         <div class="logo-size">
-          <Slider label="Height" bind:value={logoHeight} width="12.5rem" />
+          <Slider label={t("Height")} bind:value={logoHeight} width="12.5rem" />
         </div>
         <div class="logo-position">
           <DropDown
-            label="Position"
+            label={t("Position")}
             options={dropdownOptions}
             bind:value={logoPosition}
             width="8.75rem"
@@ -288,15 +289,15 @@
         </div>
         {#if canClear}
           <Button
-            label="Save"
+            label={t("Save")}
             onClick={applyChanges}
             width="11.5rem"
             disabled={!canSave}
           />
-          <Button label="Reset" onClick={clearLogoPosition} width="6.5rem" />
+          <Button label={t("Reset")} onClick={clearLogoPosition} width="6.5rem" />
         {:else}
           <Button
-            label="Save"
+            label={t("Save")}
             onClick={applyChanges}
             width="18.75rem"
             disabled={!canSave}

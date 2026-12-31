@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "@i18n";
   import { CacheController } from "@controllers";
   import { scrollShadow } from "@directives";
   import { GridLoadingSkeleton, Paginator } from "@layout";
@@ -14,8 +15,8 @@
     userSelectedGrids,
     type DBFilters,
   } from "@stores/AppState";
-  import { GridTypes, type SGDBImage } from "@types";
-  import { GRID_DIMENSIONS } from "@utils";
+  import { type SGDBImage } from "@types";
+  import { GRID_DIMENSIONS, gridTypePlural } from "@utils";
   import { onDestroy, onMount } from "svelte";
   import { writable } from "svelte/store";
   import Grid from "./Grid.svelte";
@@ -136,9 +137,10 @@
           </div>
         {:else}
           <div class="message">
-            No previously selected {$gridType === GridTypes.HERO
-              ? "Heroe"
-              : $gridType}s were found.
+            {t(
+              "No previously selected {0} were found.",
+              t(gridTypePlural($gridType)),
+            )}
           </div>
         {/if}
       {:else if grids.length > 0}
@@ -152,8 +154,10 @@
         </div>
       {:else}
         <div class="message">
-          No results for {$gridType === GridTypes.HERO ? "Heroe" : $gridType}s
-          were found with your filters.
+          {t(
+            "No results for {0} were found with your filters.",
+            t(gridTypePlural($gridType)),
+          )}
         </div>
       {/if}
     </div>
