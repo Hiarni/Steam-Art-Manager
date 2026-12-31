@@ -50,8 +50,7 @@
     border-bottom: 0.0625rem solid var(--foreground);
   }
 
-  .header,
-  .header :global(> :first-child) {
+  .header {
     width: 100%;
 
     display: flex;
