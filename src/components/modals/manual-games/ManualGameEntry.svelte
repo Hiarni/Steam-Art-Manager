@@ -2,7 +2,7 @@
   import { AppController } from "@controllers";
   import { CheckOutlined, CloseOutlined } from "@icons";
   import { appLibraryCache, unfilteredLibraryCache } from "@stores/AppState";
-  import type { GameStruct } from "@types";
+  import { GridTypes, type GameStruct } from "@types";
 
   type Props = {
     game: GameStruct;
@@ -16,7 +16,15 @@
     hasSteamArt ? "Existing official art" : "No official art",
   );
   let hasCustomArt = $derived(
-    $appLibraryCache[game.appid] != $unfilteredLibraryCache[game.appid],
+    Object.values(GridTypes).some((type) => {
+      const path = $appLibraryCache[game.appid]?.[type];
+
+      return (
+        !!path &&
+        path !== "REMOVE" &&
+        path !== $unfilteredLibraryCache[game.appid]?.[type]
+      );
+    }),
   );
   let customArtMsg = $derived(
     hasCustomArt ? "Existing custom art" : "No custom art",

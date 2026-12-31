@@ -2,7 +2,12 @@
   import { AppController, DialogController } from "@controllers";
   import { Clean, Export, GameTiles, Import, Plus, Stack } from "@icons";
   import { IconButton } from "@interactables";
-  import { canSave } from "@stores/AppState";
+  import {
+    canSave,
+    isOnline,
+    needsSGDBAPIKey,
+    showErrorSnackbar,
+  } from "@stores/AppState";
   import {
     showBatchApplyModal,
     showCleanGridsModal,
@@ -53,6 +58,19 @@
     if (await ensureSaved("importing")) await AppController.importGrids();
   }
 
+  /**
+   * Opens Batch Apply if grids can be loaded.
+   */
+  function onBatchApplyClick(): void {
+    if (!$isOnline || !navigator.onLine) {
+      $showErrorSnackbar({ message: "Batch Apply needs an internet connection." });
+    } else if ($needsSGDBAPIKey) {
+      $showErrorSnackbar({ message: "Batch Apply needs a SteamGridDB API key." });
+    } else {
+      $showBatchApplyModal = true;
+    }
+  }
+
   const toolsList: Tool[] = [
     {
       name: "Export",
@@ -67,9 +85,7 @@
     {
       name: "Batch Apply",
       icon: Stack,
-      onClick: () => {
-        $showBatchApplyModal = true;
-      },
+      onClick: onBatchApplyClick,
     },
     {
       name: "Manage Manual Games",

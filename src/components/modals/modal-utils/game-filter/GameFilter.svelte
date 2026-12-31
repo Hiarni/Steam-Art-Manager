@@ -88,11 +88,11 @@
       );
     });
     const selectedGameEntries = gamesToFilter.map((game) => {
+      const path = $appLibraryCache[game.appid]?.[$gridType];
+
       return [
         game.appid,
-        gameFilter === "All"
-          ? true
-          : !$appLibraryCache[game.appid]?.[$gridType],
+        gameFilter === "All" ? true : !path || path === "REMOVE",
       ];
     });
 

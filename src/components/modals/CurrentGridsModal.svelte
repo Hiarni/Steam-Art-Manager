@@ -45,8 +45,10 @@
         $unfilteredLibraryCache[$currentGridsAppid]?.[gridType];
       const filteredCache = $appLibraryCache[$currentGridsAppid]?.[gridType];
 
-      if (filteredCache === "REMOVE" && unfilteredCache) {
-        sources[gridType] = convertFileSrc(unfilteredCache);
+      if (filteredCache === "REMOVE") {
+        if (unfilteredCache) {
+          sources[gridType] = convertFileSrc(unfilteredCache);
+        }
       } else if (filteredCache) {
         sources[gridType] = convertFileSrc(filteredCache);
       }

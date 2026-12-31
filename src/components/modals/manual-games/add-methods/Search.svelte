@@ -11,7 +11,10 @@
   import SearchEntry from "./SearchEntry.svelte";
 
   type Props = {
-    onGameSave: (game: GameStruct) => void;
+    /**
+     * Returns false if the game can't be added.
+     */
+    onGameSave: (game: GameStruct) => boolean;
   };
 
   let { onGameSave }: Props = $props();
@@ -49,16 +52,20 @@
    * Wrapper function for saving the users selection.
    */
   async function saveWrapper(): Promise<void> {
-    const appid = await CacheController.getAppidForSGDBGame(selectedGame!);
+    // ? The selection can change while the appid is loading.
+    const game = selectedGame!;
+    const appid = await CacheController.getAppidForSGDBGame(game);
 
     if (appid) {
-      onGameSave({
+      const wasAdded = onGameSave({
         appid: parseInt(appid),
         type: "Game",
         installed: true,
-        name: selectedGame!.name,
+        name: game.name,
       });
-      $showInfoSnackbar({ message: `Added ${selectedGame!.name}!` });
+      if (!wasAdded) return;
+
+      $showInfoSnackbar({ message: `Added ${game.name}!` });
       selectedGame = null;
       results = [];
       searchQuery = "";

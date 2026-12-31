@@ -50,8 +50,9 @@
   /**
    * Adds a game to the new manual games list.
    * @param game The new game to add.
+   * @returns False if there already is a game with that appid.
    */
-  function addNewGame(game: GameStruct): void {
+  function addNewGame(game: GameStruct): boolean {
     if (
       $steamGames.find((sGame) => sGame.appid === game.appid) ||
       tempManualGames.find((tGame) => tGame.appid === game.appid)
@@ -59,11 +60,13 @@
       $showErrorSnackbar({
         message: "Game with that appid already exists! Can't have duplicates.",
       });
-    } else {
-      LogController.log(`Added manually added game ${game.name}.`);
-      tempManualGames.push(game);
-      updateCanSave();
+      return false;
     }
+
+    LogController.log(`Added manually added game ${game.name}.`);
+    tempManualGames.push(game);
+    updateCanSave();
+    return true;
   }
 
   /**

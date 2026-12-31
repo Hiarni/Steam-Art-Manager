@@ -4,7 +4,10 @@
   import type { GameStruct } from "@types";
 
   type Props = {
-    onGameSave: (game: GameStruct) => void;
+    /**
+     * Returns false if the game can't be added.
+     */
+    onGameSave: (game: GameStruct) => boolean;
   };
 
   let { onGameSave }: Props = $props();
@@ -19,8 +22,15 @@
    * Wrapper function for saving the manual game.
    */
   function saveWrapper(): void {
+    const wasAdded = onGameSave({
+      appid: appId,
+      type: "Game",
+      installed: true,
+      name: gameName,
+    });
+    if (!wasAdded) return;
+
     $showInfoSnackbar({ message: `Added ${gameName}!` });
-    onGameSave({ appid: appId, type: "Game", installed: true, name: gameName });
     gameName = "";
     appId = 0;
   }
