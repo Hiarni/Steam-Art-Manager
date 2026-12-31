@@ -2,6 +2,50 @@
 
 # Changelog
 
+## 3.34.1
+
+- **Cleaning without losses:** Artwork of soundtracks, installed games and unchecked games is kept. If the list of games might be incomplete, the app asks first.
+- **Safe import:** A damaged zip no longer changes anything, and you learn how many images were skipped.
+- **API keys stay:** Opening and saving the settings while they were still loading could lose your keys. This is fixed.
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Steam-Art-Manager@main/docs/badges/fix-en-28.svg" alt="28 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Cleaning-14B8A6?style=flat-square" alt="Cleaning"></picture> | Artwork of soundtracks and installed games is kept when cleaning |
+| <picture><img src="https://img.shields.io/badge/Cleaning-14B8A6?style=flat-square" alt="Cleaning"></picture> | If the list of games might lack titles, for example those of your Steam family, the app asks before deleting |
+| <picture><img src="https://img.shields.io/badge/Cleaning-14B8A6?style=flat-square" alt="Cleaning"></picture> | Unchecked games stay unchecked when you change a filter or the preset |
+| <picture><img src="https://img.shields.io/badge/Cleaning-14B8A6?style=flat-square" alt="Cleaning"></picture> | Files that aren't images are left alone in the artwork folder |
+| <picture><img src="https://img.shields.io/badge/Cleaning-14B8A6?style=flat-square" alt="Cleaning"></picture> | For duplicate images you always see their current content, and “Keep Both” is locked while deleting |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | A damaged zip or empty images in it no longer replace existing artwork |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Skipped images are reported after an import, new non-Steam games are recognized without a restart |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | Imported WebP images are named so that Steam shows them |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | The app asks about unsaved changes before exporting |
+| <picture><img src="https://img.shields.io/badge/Backup-10B981?style=flat-square" alt="Backup"></picture> | The main window is locked while you choose the file for an import or export |
+| <picture><img src="https://img.shields.io/badge/Saving-EF4444?style=flat-square" alt="Saving"></picture> | A second image of the same type no longer stays behind and reappears after a restart |
+| <picture><img src="https://img.shields.io/badge/Saving-EF4444?style=flat-square" alt="Saving"></picture> | Steam now shows custom images with the uppercase extension `.WEBP` |
+| <picture><img src="https://img.shields.io/badge/Saving-EF4444?style=flat-square" alt="Saving"></picture> | If a part of saving fails, the automatic logo position is no longer missing on the next attempt |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | The settings only open once they are loaded; before, this could lose your API keys |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | If the settings can't be saved, the app tries several times and tells you otherwise |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | A path to a file such as `steam.exe` no longer closes the app |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | A new Steam path only applies after a restart if you decline to reload |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Language and automatic logo position are no longer lost if a restart is due at the same time |
+| <picture><img src="https://img.shields.io/badge/Games-3B82F6?style=flat-square" alt="Games"></picture> | Switching users while loading no longer mixes the data of two users |
+| <picture><img src="https://img.shields.io/badge/Games-3B82F6?style=flat-square" alt="Games"></picture> | Games added by hand are no longer lost when switching users |
+| <picture><img src="https://img.shields.io/badge/Games-3B82F6?style=flat-square" alt="Games"></picture> | “Go Online” loads the full list of games |
+| <picture><img src="https://img.shields.io/badge/Artwork-8B5CF6?style=flat-square" alt="Artwork"></picture> | While the games are loading the app tells you so instead of losing the images you choose |
+| <picture><img src="https://img.shields.io/badge/Artwork-8B5CF6?style=flat-square" alt="Artwork"></picture> | A changed image is shown right after saving |
+| <picture><img src="https://img.shields.io/badge/Artwork-8B5CF6?style=flat-square" alt="Artwork"></picture> | Downloaded images are deleted on startup instead of piling up; remembered images are actually reused |
+| <picture><img src="https://img.shields.io/badge/Tools-F59E0B?style=flat-square" alt="Tools"></picture> | Cancelling during the last image of “Batch Apply” now works |
+| <picture><img src="https://img.shields.io/badge/Startup-E5A00D?style=flat-square" alt="Startup"></picture> | A damaged `libraryfolders.vdf` of Steam no longer closes the app |
+| <picture><img src="https://img.shields.io/badge/Display-EC4899?style=flat-square" alt="Display"></picture> | Platform selection, file types and “None” are now translated, the date in the update window follows the language |
+| <picture><img src="https://img.shields.io/badge/Dialogs-D946EF?style=flat-square" alt="Dialogs"></picture> | Clicking the close button several times only asks once |
+
+</details>
+
 ## 3.34.0
 
 - **German interface:** The app is now available in German and English. It follows the language of your system, you can change it under “Language” in the settings, without a restart.

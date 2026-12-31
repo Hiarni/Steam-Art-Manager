@@ -2,6 +2,50 @@
 
 # Changelog
 
+## 3.34.1
+
+- **Aufräumen ohne Verluste:** Bilder von Soundtracks, installierten und abgewählten Spielen bleiben. Ist die Spieleliste vielleicht unvollständig, fragt das Programm vorher.
+- **Sicherer Import:** Eine beschädigte ZIP-Datei ändert nichts mehr, und du erfährst, wie viele Bilder übersprungen wurden.
+- **API-Schlüssel bleiben:** Wer die Einstellungen schon während des Ladens öffnete und speicherte, konnte seine Schlüssel verlieren. Das ist behoben.
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Steam-Art-Manager@main/docs/badges/fix-de-28.svg" alt="28 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Aufr%C3%A4umen-14B8A6?style=flat-square" alt="Aufräumen"></picture> | Bilder von Soundtracks und installierten Spielen bleiben beim Aufräumen erhalten |
+| <picture><img src="https://img.shields.io/badge/Aufr%C3%A4umen-14B8A6?style=flat-square" alt="Aufräumen"></picture> | Fehlen in der Spieleliste vielleicht Titel, etwa aus der Steam-Familie, fragt das Programm vor dem Löschen |
+| <picture><img src="https://img.shields.io/badge/Aufr%C3%A4umen-14B8A6?style=flat-square" alt="Aufräumen"></picture> | Abgewählte Spiele bleiben abgewählt, wenn du einen Filter oder die Voreinstellung umschaltest |
+| <picture><img src="https://img.shields.io/badge/Aufr%C3%A4umen-14B8A6?style=flat-square" alt="Aufräumen"></picture> | Dateien, die keine Bilder sind, bleiben im Bilder-Ordner liegen |
+| <picture><img src="https://img.shields.io/badge/Aufr%C3%A4umen-14B8A6?style=flat-square" alt="Aufräumen"></picture> | Bei doppelten Bildern siehst du immer den jetzigen Stand, und während des Löschens ist „Beide behalten“ gesperrt |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Eine beschädigte ZIP-Datei oder leere Bilder darin ersetzen keine vorhandenen Bilder mehr |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Übersprungene Bilder werden nach dem Import gemeldet, neue Nicht-Steam-Spiele ohne Neustart erkannt |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Importierte WebP-Bilder werden so benannt, dass Steam sie anzeigt |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Vor dem Exportieren fragt das Programm nach ungespeicherten Änderungen |
+| <picture><img src="https://img.shields.io/badge/Sicherung-10B981?style=flat-square" alt="Sicherung"></picture> | Während der Dateiauswahl für Import und Export ist das Hauptfenster gesperrt |
+| <picture><img src="https://img.shields.io/badge/Speichern-EF4444?style=flat-square" alt="Speichern"></picture> | Ein zweites Bild derselben Art bleibt nicht mehr liegen und taucht nach dem Neustart nicht wieder auf |
+| <picture><img src="https://img.shields.io/badge/Speichern-EF4444?style=flat-square" alt="Speichern"></picture> | Eigene Bilder mit der Endung `.WEBP` in Großbuchstaben zeigt Steam jetzt an |
+| <picture><img src="https://img.shields.io/badge/Speichern-EF4444?style=flat-square" alt="Speichern"></picture> | Scheitert ein Teil beim Speichern, fehlt die automatische Logo-Position beim nächsten Versuch nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Die Einstellungen öffnen erst, wenn sie geladen sind; vorher konnten dabei die API-Schlüssel verloren gehen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Können die Einstellungen nicht gespeichert werden, versucht das Programm es mehrmals und sagt es dir sonst |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Ein Pfad zu einer Datei wie `steam.exe` beendet das Programm nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Ein neuer Steam-Pfad gilt erst nach dem Neustart, wenn du das Neuladen ablehnst |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Sprache und automatische Logo-Position gehen nicht mehr verloren, wenn dabei ein Neustart ansteht |
+| <picture><img src="https://img.shields.io/badge/Spiele-3B82F6?style=flat-square" alt="Spiele"></picture> | Ein Kontowechsel während des Ladens vermischt keine Daten zweier Konten mehr |
+| <picture><img src="https://img.shields.io/badge/Spiele-3B82F6?style=flat-square" alt="Spiele"></picture> | Von Hand hinzugefügte Spiele gehen durch einen Kontowechsel nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Spiele-3B82F6?style=flat-square" alt="Spiele"></picture> | „Online gehen“ lädt die vollständige Spieleliste nach |
+| <picture><img src="https://img.shields.io/badge/Bilder-8B5CF6?style=flat-square" alt="Bilder"></picture> | Während die Spiele laden, sagt das Programm das, statt gewählte Bilder wieder zu verlieren |
+| <picture><img src="https://img.shields.io/badge/Bilder-8B5CF6?style=flat-square" alt="Bilder"></picture> | Ein geändertes Bild wird nach dem Speichern sofort neu angezeigt |
+| <picture><img src="https://img.shields.io/badge/Bilder-8B5CF6?style=flat-square" alt="Bilder"></picture> | Heruntergeladene Bilder werden beim Start gelöscht, statt sich anzusammeln; gemerkte Bilder werden wirklich wiederverwendet |
+| <picture><img src="https://img.shields.io/badge/Werkzeuge-F59E0B?style=flat-square" alt="Werkzeuge"></picture> | Abbrechen beim letzten Bild von „Auf einmal setzen“ wirkt jetzt |
+| <picture><img src="https://img.shields.io/badge/Start-E5A00D?style=flat-square" alt="Start"></picture> | Eine beschädigte `libraryfolders.vdf` von Steam beendet das Programm nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Ansicht-EC4899?style=flat-square" alt="Ansicht"></picture> | Plattform-Auswahl, Dateitypen und „Keins“ sind jetzt auch deutsch, das Datum im Update-Fenster folgt der Sprache |
+| <picture><img src="https://img.shields.io/badge/Dialoge-D946EF?style=flat-square" alt="Dialoge"></picture> | Mehrfaches Klicken auf das Fensterkreuz fragt nur noch einmal |
+
+</details>
+
 ## 3.34.0
 
 - **Deutsche Oberfläche:** Das Programm gibt es jetzt auf Deutsch und Englisch. Es richtet sich nach der Sprache deines Systems, in den Einstellungen kannst du sie unter „Sprache“ umstellen, ohne Neustart.

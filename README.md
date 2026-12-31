@@ -104,10 +104,10 @@ Jedes Spiel hat eigene Knöpfe: *Bilder ansehen* zeigt alle fünf Bilder, die es
 
 Die Knöpfe zeigen nur Symbole, der Name erscheint beim Darüberfahren. In dieser Reihenfolge:
 
-- **Exportieren / Importieren:** alle Bilder in eine ZIP-Datei sichern oder aus ihr wiederherstellen. Eigene Icons von Steam-Spielen sind nicht dabei, weil Steam sie außerhalb des Bilder-Ordners ablegt.
+- **Exportieren / Importieren:** alle Bilder in eine ZIP-Datei sichern oder aus ihr wiederherstellen. Nach dem Importieren erfährst du, ob Bilder übersprungen wurden. Eigene Icons von Steam-Spielen sind nicht dabei, weil Steam sie außerhalb des Bilder-Ordners ablegt.
 - **Auf einmal setzen:** für alle ausgewählten Spiele das erste passende Bild von SteamGridDB setzen, für die gewählte Bildart oder mit *Alle Bildarten* für alle fünf. Braucht Internet und den SteamGridDB-Schlüssel.
 - **Manuelle Spiele verwalten:** Steam-Spiele hinzufügen, die das Programm nicht von selbst findet, per Suche oder von Hand. Sie werden bei jedem Start mitgeladen.
-- **Bilder aufräumen:** Bilder entfernen, die zu keinem Spiel mehr gehören, etwa von Demos oder gelöschten Verknüpfungen. Mit *Individuell* wählst du die Spiele selbst.
+- **Bilder aufräumen:** Bilder entfernen, die zu keinem Spiel mehr gehören, etwa von Demos oder gelöschten Verknüpfungen. Mit *Individuell* wählst du die Spiele selbst. Vor dem Löschen fragt das Programm, falls deine Spieleliste unvollständig sein könnte.
 - **Startmenü-Icons erneuern:** die Icons vorhandener Steam-Einträge im Startmenü an deine geänderten Icons anpassen.
 
 ![Capsules auf einmal setzen, mit Auswahl der Spiele](docs/de/stapel.png)
