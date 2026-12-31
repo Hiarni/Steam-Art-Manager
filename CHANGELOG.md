@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 3.35.0
+
+- **Eigene Steam-Icons in der Sicherung:** Exportieren und Importieren umfassen jetzt auch eigene Icons von Steam-Spielen. Ältere ZIP-Dateien lassen sich weiter importieren.
+- **Steam-Konto bleibt gewählt:** Das in den Einstellungen gewählte Konto gilt auch nach einem Neustart.
+
 ## 3.34.1
 
 - **Aufräumen ohne Verluste:** Bilder von Soundtracks, installierten und abgewählten Spielen bleiben. Ist die Spieleliste vielleicht unvollständig, fragt das Programm vorher.

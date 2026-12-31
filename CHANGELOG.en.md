@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 3.35.0
+
+- **Custom Steam icons in backups:** Export and import now include custom icons of Steam games. Older zip files can still be imported.
+- **Steam account stays selected:** The account chosen in the settings is also used after a restart.
+
 ## 3.34.1
 
 - **Cleaning without losses:** Artwork of soundtracks, installed games and unchecked games is kept. If the list of games might be incomplete, the app asks first.
