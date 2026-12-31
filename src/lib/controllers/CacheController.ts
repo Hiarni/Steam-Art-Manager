@@ -114,8 +114,8 @@ export class CacheController {
 
     this.gridCacheDirPath = await path.join(this.appCacheDirPath, "grids");
     try {
-      // ? Closing the app doesn't leave enough time for this.
-      if (await fs.exists(this.gridCacheDirPath)) await this.invalidateCache();
+      // ? Deleting takes a while if there are many images, so they are only moved out of the way here.
+      if (await fs.exists(this.gridCacheDirPath)) await fs.rename(this.gridCacheDirPath, `${this.gridCacheDirPath}-old-${Date.now()}`);
     } catch (e: any) {
       LogController.warn(`Failed to clear the cache. Error: ${e?.message ?? e}`);
     }
@@ -150,6 +150,20 @@ export class CacheController {
     });
     
     LogController.log("Initialized CacheController.");
+    this.removeOldCaches();
+  }
+
+  /**
+   * Deletes the cached images of previous starts. Closing the app doesn't leave enough time for this.
+   */
+  private static async removeOldCaches(): Promise<void> {
+    try {
+      for (const entry of await fs.readDir(this.appCacheDirPath)) {
+        if (entry.name.startsWith("grids-old-")) await fs.remove(await path.join(this.appCacheDirPath, entry.name), { recursive: true });
+      }
+    } catch (e: any) {
+      LogController.warn(`Failed to remove old caches. Error: ${e?.message ?? e}`);
+    }
   }
 
   /**
