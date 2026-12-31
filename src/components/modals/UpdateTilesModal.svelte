@@ -10,13 +10,13 @@
     steamGames,
   } from "@stores/AppState";
   import { showUpdateTilesModal } from "@stores/Modals";
+  import * as fs from "@tauri-apps/plugin-fs";
   import type { GameStruct } from "@types";
   import { onMount } from "svelte";
   import ModalBody from "./modal-utils/ModalBody.svelte";
   import GameFilter from "./modal-utils/game-filter/GameFilter.svelte";
 
   let open = $state(true);
-  let appsWithTilesIds: string[] = $state([]);
   let appsWithTiles: Record<string, string> = $state({});
 
   let filteredSteamGames: GameStruct[] = $state([]);
@@ -64,27 +64,28 @@
     }
   }
 
-  onMount(() => {
-    AppController.getAppTiles().then((appTiles) => {
-      appsWithTilesIds = Object.keys(appTiles);
-      appsWithTiles = appTiles;
+  /**
+   * Checks if a game uses a custom icon. Once saved, only the backup of the original one tells.
+   * @param game The game to check.
+   */
+  async function hasCustomIcon(game: GameStruct): Promise<boolean> {
+    const icon = $appLibraryCache[game.appid]?.Icon;
+    if (!icon || icon === "REMOVE") return false;
 
-      const tilesFilter = (game: GameStruct) => {
-        return appsWithTilesIds.includes(game.appid.toString());
-      };
+    return (
+      icon !== $originalAppLibraryCache[game.appid]?.Icon ||
+      (await fs.exists(`${icon}.sarm-original`).catch(() => false))
+    );
+  }
 
-      // TODO: potentially diff the images to determine if this has been applied before.
-      const gameIconChangedFilter = (game: GameStruct) => {
-        return (
-          $appLibraryCache[game.appid].Icon !==
-          $originalAppLibraryCache[game.appid].Icon
-        );
-      };
+  onMount(async () => {
+    appsWithTiles = await AppController.getAppTiles();
 
-      filteredSteamGames = [...$steamGames, ...$manualSteamGames]
-        .filter(gameIconChangedFilter)
-        .filter(tilesFilter);
-    });
+    const gamesWithTiles = [...$steamGames, ...$manualSteamGames].filter(
+      (game) => !!appsWithTiles[game.appid],
+    );
+    const hasIcon = await Promise.all(gamesWithTiles.map(hasCustomIcon));
+    filteredSteamGames = gamesWithTiles.filter((_, i) => hasIcon[i]);
   });
 </script>
 
