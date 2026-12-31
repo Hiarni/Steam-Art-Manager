@@ -60,7 +60,6 @@ export default defineConfig([
           "@typescript-eslint/ban-ts-comment": "off",
           quotes: ["error", "double"],
           semi: "warn",
-          "@typescript-eslint/no-extra-semi": "error",
           "no-undef": "off",
       },
   }
