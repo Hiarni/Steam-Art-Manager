@@ -21,13 +21,6 @@
   }
 
   let open = $state(true);
-  let imageSources = $state({
-    Capsule: "",
-    "Wide Capsule": "",
-    Hero: "",
-    Logo: "",
-    Icon: "",
-  });
 
   let games = $derived([
     ...$steamGames,
@@ -38,29 +31,28 @@
     games.find((game) => game.appid.toString() === $currentGridsAppid)!,
   );
 
-  $effect(() => {
-    for (const gridType of [
-      GridTypes.CAPSULE,
-      GridTypes.WIDE_CAPSULE,
-      GridTypes.HERO,
-      GridTypes.LOGO,
-      GridTypes.ICON,
-    ]) {
-      const unfilteredCache =
-        $unfilteredLibraryCache[game.appid.toString()]?.[gridType];
-      const filteredCache = $appLibraryCache[game.appid.toString()]?.[gridType];
+  let imageSources = $derived.by(() => {
+    const sources: Record<GridTypes, string> = {
+      Capsule: "",
+      "Wide Capsule": "",
+      Hero: "",
+      Logo: "",
+      Icon: "",
+    };
 
-      if (
-        $appLibraryCache[game.appid]?.[gridType] === "REMOVE" &&
-        unfilteredCache
-      ) {
-        imageSources[gridType] = convertFileSrc(unfilteredCache);
+    for (const gridType of Object.values(GridTypes)) {
+      const unfilteredCache =
+        $unfilteredLibraryCache[$currentGridsAppid]?.[gridType];
+      const filteredCache = $appLibraryCache[$currentGridsAppid]?.[gridType];
+
+      if (filteredCache === "REMOVE" && unfilteredCache) {
+        sources[gridType] = convertFileSrc(unfilteredCache);
       } else if (filteredCache) {
-        imageSources[gridType] = convertFileSrc(filteredCache);
+        sources[gridType] = convertFileSrc(filteredCache);
       }
     }
 
-    imageSources = { ...imageSources };
+    return sources;
   });
 </script>
 
