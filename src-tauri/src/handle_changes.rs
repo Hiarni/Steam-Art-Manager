@@ -12,7 +12,10 @@ use crate::steam::local_files::file_paths;
 use serde;
 use tauri::{self, AppHandle};
 
-use crate::logger;
+use crate::{
+    logger,
+    zip_controller::{get_steam_extension, parse_grid_name},
+};
 
 type GridImageCache = HashMap<String, HashMap<String, String>>;
 
@@ -90,12 +93,7 @@ fn get_grid_filename(appid: &str, grid_type: &str, source_path: &str) -> Result<
         .extension()
         .and_then(|extension| extension.to_str())
         .ok_or(format!("{} has no file extension", source_path))?;
-    // ? Steam only picks up webp files if they are named jpg.
-    let extension = if extension == "webp" {
-        "jpg"
-    } else {
-        extension
-    };
+    let extension = get_steam_extension(extension);
 
     match grid_type {
         "Capsule" => return Ok(format!("{}p.{}", appid, extension)),
@@ -210,6 +208,36 @@ fn restore_original(target: &str, backup_path: &Path) -> io::Result<()> {
     return remove_if_exists(backup_path);
 }
 
+/// Removes other images of the same game and type, Steam and the next start might show them instead.
+fn remove_other_images(changed_paths: &[&ChangedPath], targets: &[String], grids_dir: &Path) {
+    let changed_grids: Vec<(String, String)> = changed_paths
+        .iter()
+        // ? Icons of Steam games aren't located in this folder.
+        .filter(|path| {
+            path.gridType != "Icon"
+                || is_in_dir(&path.targetPath, grids_dir)
+                || is_in_dir(&path.oldPath, grids_dir)
+        })
+        .filter_map(|path| get_grid_filename(&path.appId, &path.gridType, "image.png").ok())
+        .filter_map(|name| parse_grid_name(&name))
+        .map(|(id, grid_type, _)| (id, grid_type))
+        .collect();
+
+    for entry in fs::read_dir(grids_dir).into_iter().flatten().flatten() {
+        let Some((id, grid_type, _)) = parse_grid_name(&entry.file_name().to_string_lossy())
+        else {
+            continue;
+        };
+
+        if changed_grids.contains(&(id, grid_type))
+            && !targets.contains(&comparable_path(&entry.path().to_string_lossy()))
+        {
+            // ? The change itself is done, so this isn't an error.
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
 /// Applies the image changes. An existing image is only removed once its replacement is in place.
 /// Returns the changes that were applied and the errors of all others.
 fn apply_image_changes(
@@ -276,11 +304,12 @@ fn apply_image_changes(
         }
     }
 
-    let applied = changed_paths
+    let applied: Vec<&ChangedPath> = changed_paths
         .iter()
         .filter(|changed_path| !failed.contains(changed_path))
-        .cloned()
         .collect();
+    remove_other_images(&applied, &targets, grids_dir);
+    let applied = applied.into_iter().cloned().collect();
 
     return Ok((applied, errors));
 }
@@ -521,6 +550,30 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.root);
         }
+    }
+
+    #[test]
+    fn other_images_of_the_same_type_are_removed() {
+        let dir = TestDir::new("others");
+        let old = dir.write("config/grid/1p.png", "old");
+        let new = dir.write("new.WEBP", "new");
+        for name in ["1p.jpg", "1_hero.png", "1.json", "2p.jpg", "3p.gif", "1p.bak"] {
+            dir.write(&format!("config/grid/{}", name), "other");
+        }
+
+        dir.save(
+            json!({ "1": { "Capsule": "REMOVE" }, "3": { "Capsule": new } }),
+            json!({ "1": { "Capsule": old }, "3": { "Capsule": "" } }),
+            json!({}),
+        )
+        .unwrap();
+
+        let mut names: Vec<String> = fs::read_dir(&dir.grids)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["1.json", "1_hero.png", "1p.bak", "2p.jpg", "3p.jpg"]);
     }
 
     #[test]
