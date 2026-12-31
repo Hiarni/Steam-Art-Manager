@@ -29,8 +29,9 @@ struct ChangedPath {
 }
 
 /// Formats an error for the frontend.
-fn error_response(message: &str) -> String {
-    return json!({ "error": message }).to_string();
+/// The applied changes are part of it, since those can't be undone anymore.
+fn error_response(message: &str, applied: &[ChangedPath]) -> String {
+    return json!({ "error": message, "applied": applied }).to_string();
 }
 
 /// Converts a path to a form that can be compared as text.
@@ -177,28 +178,51 @@ fn stage_images(changed_paths: &[ChangedPath]) -> Result<Vec<(PathBuf, &ChangedP
     return Ok(staged);
 }
 
+/// Keeps the original icon of a Steam game. An empty file means that there was none.
+fn back_up_original(target: &str, backup_path: &Path) -> io::Result<()> {
+    if Path::new(target).exists() {
+        return fs::copy(target, backup_path).map(|_| ());
+    }
+    return fs::File::create(backup_path).map(|_| ());
+}
+
+/// Brings back the original icon of a Steam game.
+fn restore_original(target: &str, backup_path: &Path) -> io::Result<()> {
+    if fs::metadata(backup_path)?.len() > 0 {
+        return fs::rename(backup_path, target);
+    }
+    // ? Steam downloads missing icons again.
+    remove_if_exists(Path::new(target))?;
+    return remove_if_exists(backup_path);
+}
+
 /// Applies the image changes. An existing image is only removed once its replacement is in place.
-fn apply_image_changes(changed_paths: &[ChangedPath], grids_dir: &Path) -> Result<(), String> {
+/// Returns the changes that were applied and the errors of all others.
+fn apply_image_changes(
+    changed_paths: &[ChangedPath],
+    grids_dir: &Path,
+) -> Result<(Vec<ChangedPath>, Vec<String>), String> {
     let mut errors: Vec<String> = Vec::new();
-    let mut failed_targets: Vec<&str> = Vec::new();
+    let mut failed: Vec<&ChangedPath> = Vec::new();
 
     for (temp_path, changed_path) in stage_images(changed_paths)? {
         let target = &changed_path.targetPath;
         let backup_path = original_backup_path(target);
 
-        let backup_res = if is_in_dir(target, grids_dir)
-            || backup_path.exists()
-            || !Path::new(target).exists()
-        {
-            Ok(0)
+        let needs_backup = !is_in_dir(target, grids_dir) && !backup_path.exists();
+        let backup_res = if needs_backup {
+            back_up_original(target, &backup_path)
         } else {
-            fs::copy(target, &backup_path)
+            Ok(())
         };
 
         if let Err(err) = backup_res.and_then(|_| fs::rename(&temp_path, target)) {
             let _ = fs::remove_file(&temp_path);
+            if needs_backup {
+                let _ = fs::remove_file(&backup_path);
+            }
             errors.push(format!("Failed to replace {}: {}", target, err));
-            failed_targets.push(target);
+            failed.push(changed_path);
         }
     }
 
@@ -211,7 +235,7 @@ fn apply_image_changes(changed_paths: &[ChangedPath], grids_dir: &Path) -> Resul
         let old_path = &changed_path.oldPath;
 
         if targets.contains(&comparable_path(old_path))
-            || failed_targets.contains(&changed_path.targetPath.as_str())
+            || failed.contains(&changed_path)
         {
             continue;
         }
@@ -221,21 +245,27 @@ fn apply_image_changes(changed_paths: &[ChangedPath], grids_dir: &Path) -> Resul
             remove_if_exists(Path::new(old_path))
         } else if changed_path.sourcePath == REMOVE && !old_path.is_empty() && backup_path.exists()
         {
-            fs::rename(&backup_path, old_path)
+            restore_original(old_path, &backup_path)
         } else {
             Ok(())
         };
 
         if let Err(err) = remove_res {
             errors.push(format!("Failed to remove {}: {}", old_path, err));
+            // ? A new image is already in place, only the old one is left over.
+            if changed_path.targetPath == REMOVE {
+                failed.push(changed_path);
+            }
         }
     }
 
-    if errors.is_empty() {
-        return Ok(());
-    }
+    let applied = changed_paths
+        .iter()
+        .filter(|changed_path| !failed.contains(changed_path))
+        .cloned()
+        .collect();
 
-    return Err(errors.join("; "));
+    return Ok((applied, errors));
 }
 
 /// Writes or removes the logo position configs.
@@ -354,20 +384,31 @@ pub async fn save_changes(
         &shortcut_icons,
     )
     .and_then(|changed_paths| {
-        apply_image_changes(&changed_paths, &grids_dir)?;
-        apply_logo_positions(&changed_logo_positions, &grids_dir)?;
+        let (applied, mut errors) = apply_image_changes(&changed_paths, &grids_dir)?;
 
-        let changed_icons =
-            get_changed_shortcut_icons(&changed_paths, &shortcut_icons, &original_shortcut_icons);
-        if !changed_icons.is_empty() {
-            update_shortcut_icons(&shortcuts_path, &changed_icons)?;
+        if let Err(err) = apply_logo_positions(&changed_logo_positions, &grids_dir) {
+            errors.push(err);
         }
 
-        return Ok(changed_paths);
+        let mut changed_icons =
+            get_changed_shortcut_icons(&applied, &shortcut_icons, &original_shortcut_icons);
+        // ? The shortcut keeps its icon if the new one couldn't be copied.
+        for changed_path in &changed_paths {
+            if changed_path.gridType == "Icon" && !applied.contains(changed_path) {
+                changed_icons.remove(&changed_path.appId);
+            }
+        }
+        if !changed_icons.is_empty() {
+            if let Err(err) = update_shortcut_icons(&shortcuts_path, &changed_icons) {
+                errors.push(err);
+            }
+        }
+
+        return Ok((applied, errors));
     });
 
     match save_res {
-        Ok(changed_paths) => {
+        Ok((changed_paths, errors)) => {
             for changed_path in &changed_paths {
                 logger::log_core(
                     &app_handle,
@@ -383,11 +424,17 @@ pub async fn save_changes(
                 );
             }
 
+            if !errors.is_empty() {
+                let message = errors.join("; ");
+                logger::log_core(&app_handle, &message, 2);
+                return error_response(&message, &changed_paths);
+            }
+
             return json!(changed_paths).to_string();
         }
         Err(err) => {
             logger::log_core(&app_handle, &err, 2);
-            return error_response(&err);
+            return error_response(&err, &[]);
         }
     }
 }
@@ -433,8 +480,9 @@ mod tests {
             let original = serde_json::from_value(original).unwrap();
             let changed =
                 filter_paths(&self.grids, &current, &original, icons.as_object().unwrap())?;
-            apply_image_changes(&changed, &self.grids)?;
-            return Ok(changed);
+            let (applied, errors) = apply_image_changes(&changed, &self.grids)?;
+            assert!(errors.is_empty(), "{:?}", errors);
+            return Ok(applied);
         }
     }
 
@@ -560,6 +608,53 @@ mod tests {
         )
         .unwrap();
         assert_eq!(dir.read("abc.jpg").unwrap(), "original");
+    }
+
+    #[test]
+    fn steam_icon_that_did_not_exist_is_removed_again() {
+        let dir = TestDir::new("emptyicon");
+        let icon = dir
+            .root
+            .join("abc.jpg")
+            .to_string_lossy()
+            .replace("\\", "/");
+        let new = dir.write("new.png", "new");
+
+        for source in [new.as_str(), REMOVE] {
+            dir.save(
+                json!({ "1": { "Icon": source } }),
+                json!({ "1": { "Icon": icon } }),
+                json!({}),
+            )
+            .unwrap();
+            assert_eq!(Path::new(&icon).exists(), source != REMOVE);
+        }
+        assert!(!original_backup_path(&icon).exists());
+    }
+
+    #[test]
+    fn applied_changes_are_reported_if_another_one_fails() {
+        let dir = TestDir::new("partial");
+        let old = dir.write("config/grid/1p.png", "old");
+        let new = dir.write("new.jpg", "new");
+        // A folder with the name of the target can't be replaced by a file.
+        fs::create_dir_all(dir.grids.join("2_hero.jpg/x")).unwrap();
+
+        let changed = filter_paths(
+            &dir.grids,
+            &serde_json::from_value(json!({ "1": { "Capsule": new }, "2": { "Hero": new } }))
+                .unwrap(),
+            &serde_json::from_value(json!({ "1": { "Capsule": old } })).unwrap(),
+            &Map::new(),
+        )
+        .unwrap();
+        let (applied, errors) = apply_image_changes(&changed, &dir.grids).unwrap();
+
+        assert_eq!(errors.len(), 1);
+        assert_eq!(applied.len(), 1);
+        assert_eq!(applied[0].appId, "1");
+        assert_eq!(dir.read("config/grid/1p.jpg").unwrap(), "new");
+        assert!(!dir.grids.join("1p.png").exists());
     }
 
     #[test]

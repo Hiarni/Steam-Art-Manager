@@ -17,7 +17,8 @@
  */
 import { Platforms, activeUserId, appLibraryCache, autoGenLogoPos, cacheSelectedGrids, canSave, currentPlatform, customGameNames, gridType, isOnline, loadingGames, manualSteamGames, needsSGDBAPIKey, needsSteamKey, nonSteamGames, originalAppLibraryCache, originalLogoPositions, originalSteamShortcuts, selectedGameAppId, selectedGameName, showErrorSnackbar, showInfoSnackbar, steamGames, steamKey, steamLogoPositions, steamShortcuts, steamUsers, unfilteredLibraryCache } from "@stores/AppState";
 import { cleanConflicts, gameSearchModalCancel, gameSearchModalDefault, gameSearchModalSelect, gridModalInfo, showCleanConflictDialog, showGameSearchModal, showGridModal, showSettingsModal } from "@stores/Modals";
-import { GridTypes, type ChangedPath, type LogoPinPositions, type SGDBGame, type SGDBImage, type SteamLogoConfig, type SteamShortcut } from "@types";
+import { GridTypes, type ChangedPath, type LibraryCacheEntry, type LogoPinPositions, type SGDBGame, type SGDBImage, type SteamLogoConfig, type SteamShortcut } from "@types";
+import * as fs from "@tauri-apps/plugin-fs";
 import { restartApp } from "@utils";
 import { createTippy } from "svelte-tippy";
 import { get } from "svelte/store";
@@ -81,6 +82,7 @@ export class AppController {
   }
 
   private static latestLoad = 0;
+  private static isSaving = false;
 
   /**
    * Loads the active user's games.
@@ -105,13 +107,97 @@ export class AppController {
    * ? Logging complete.
    */
   static async saveChanges(): Promise<boolean> {
+    if (AppController.isSaving) {
+      LogController.warn("Skipped saving, because the previous one is not finished.");
+      return false;
+    }
+
+    AppController.isSaving = true;
+    try {
+      return await AppController.writeChanges();
+    } catch (e: any) {
+      get(showErrorSnackbar)({ message: "Changes failed." });
+      LogController.error(`Changes failed. ${e?.message ?? e}`);
+      return false;
+    } finally {
+      AppController.isSaving = false;
+    }
+  }
+
+  /**
+   * Checks if there are images, icons or logo positions that differ from the saved ones.
+   */
+  private static hasUnsavedChanges(): boolean {
+    const current = get(appLibraryCache);
+    const saved = get(originalAppLibraryCache);
+    const appIds = new Set([ ...Object.keys(current), ...Object.keys(saved) ]);
+
+    for (const appId of appIds) {
+      for (const type of Object.values(GridTypes)) {
+        if ((current[appId]?.[type] ?? "") !== (saved[appId]?.[type] ?? "")) return true;
+      }
+    }
+
+    const getIcons = (shortcuts: SteamShortcut[]) => JSON.stringify(shortcuts.map((shortcut) => [ shortcut.appid, shortcut.icon ?? "" ]));
+
+    return getIcons(get(steamShortcuts)) !== getIcons(get(originalSteamShortcuts)) || JSON.stringify(get(steamLogoPositions)) !== JSON.stringify(get(originalLogoPositions));
+  }
+
+  /**
+   * Updates the stores with the images that were saved. Changes made in the meantime are kept.
+   * @param changedPaths The saved images.
+   * @param writtenCache The images at the time of saving.
+   * @param writtenShortcuts The shortcuts at the time of saving.
+   * @param succeeded Whether everything was saved.
+   */
+  private static applySavedImages(changedPaths: ChangedPath[], writtenCache: Record<string, LibraryCacheEntry>, writtenShortcuts: SteamShortcut[], succeeded: boolean): void {
+    const unfilteredCache = get(unfilteredLibraryCache);
+    const currentCache = get(appLibraryCache);
+    const currentShortcuts = get(steamShortcuts);
+    const savedCache = succeeded ? structuredClone(writtenCache) : structuredClone(get(originalAppLibraryCache));
+
+    for (const { appId, gridType: type, oldPath, targetPath } of changedPaths) {
+      const isRemoved = targetPath === "REMOVE";
+      const writtenShortcut = writtenShortcuts.find((shortcut) => shortcut.appid.toString() === appId);
+      const writtenPath = writtenCache[appId]?.[type];
+      let newPath = isRemoved ? unfilteredCache[appId]?.[type] ?? "" : targetPath;
+
+      if (type === GridTypes.ICON && !writtenShortcut) {
+        // ? Icons of Steam games are replaced in place, the original one is kept next to it.
+        newPath = oldPath;
+        unfilteredCache[appId] = { ...unfilteredCache[appId], [type]: isRemoved ? oldPath : `${oldPath}.sarm-original` };
+      }
+
+      savedCache[appId] = { ...savedCache[appId], [type]: newPath };
+      if (currentCache[appId]?.[type] === writtenPath) currentCache[appId] = { ...currentCache[appId], [type]: newPath };
+
+      if (type === GridTypes.ICON && writtenShortcut) {
+        const currentShortcut = currentShortcuts.find((shortcut) => shortcut.appid.toString() === appId);
+        const newIcon = isRemoved ? "" : targetPath;
+
+        if (currentShortcut && currentShortcut.icon === writtenShortcut.icon) currentShortcut.icon = newIcon;
+        writtenShortcut.icon = newIcon;
+      }
+    }
+
+    unfilteredLibraryCache.set(unfilteredCache);
+    originalAppLibraryCache.set(savedCache);
+    if (succeeded) originalSteamShortcuts.set(structuredClone(writtenShortcuts));
+    appLibraryCache.set(currentCache);
+    steamShortcuts.set(currentShortcuts);
+  }
+
+  /**
+   * Writes the current changes to the disk. The user can continue to edit in the meantime.
+   * @returns Whether all changes were saved.
+   */
+  private static async writeChanges(): Promise<boolean> {
     LogController.log("Saving changes...");
 
-    const unfilteredCache = get(unfilteredLibraryCache);
+    const userId = get(activeUserId);
     const originalCache = get(originalAppLibraryCache);
-    const libraryCache = get(appLibraryCache);
-    const shortcuts = get(steamShortcuts);
-    const shortcutIds = Object.values(shortcuts).map((shortcut) => shortcut.appid.toString());
+    const libraryCache = structuredClone(get(appLibraryCache));
+    const shortcuts = structuredClone(get(steamShortcuts));
 
     const shortcutEntries = shortcuts.map((shortcut) => [ shortcut.appid, shortcut.icon ]);
     const shortcutIcons = Object.fromEntries(shortcutEntries);
@@ -120,7 +206,8 @@ export class AppController {
     const originalShortcutIcons = Object.fromEntries(originalIconEntries);
 
     const originalLogoPos = get(originalLogoPositions);
-    let steamLogoPos = get(steamLogoPositions);
+    const writtenLogoPos = JSON.stringify(get(steamLogoPositions));
+    let steamLogoPos = structuredClone(get(steamLogoPositions));
     const logoPosStrings: Record<string, string> = {};
 
     if (get(autoGenLogoPos)) {
@@ -158,49 +245,39 @@ export class AppController {
       }
     }
 
-    const changedPaths = await RustInterop.saveChanges(get(activeUserId).toString(), libraryCache, originalCache, shortcutIcons, originalShortcutIcons, logoPosStrings);
-    
-    if ((changedPaths as any).error !== undefined) {
+    const result = await RustInterop.saveChanges(userId.toString(), libraryCache, originalCache, shortcutIcons, originalShortcutIcons, logoPosStrings);
+    const succeeded = Array.isArray(result);
+    const changedPaths = succeeded ? result : result.applied ?? [];
+
+    // ? The user was switched while saving, the stores belong to someone else now.
+    if (get(activeUserId) !== userId) return succeeded;
+
+    AppController.applySavedImages(changedPaths, libraryCache, shortcuts, succeeded);
+
+    if (!succeeded) {
       get(showErrorSnackbar)({ message: "Changes failed." });
-      LogController.error(`Changes failed. ${(changedPaths as { error: string }).error}`);
+      LogController.error(`Changes failed. ${result.error}`);
       return false;
-    } else {
-      for (const changedPath of (changedPaths as ChangedPath[])) {
-        const originalPath = unfilteredCache[changedPath.appId]?.[changedPath.gridType] ?? "";
-        libraryCache[changedPath.appId][changedPath.gridType] = changedPath.targetPath === "REMOVE" ? originalPath : changedPath.targetPath;
-        
-        if (changedPath.gridType === GridTypes.ICON && shortcutIds.includes(changedPath.appId)) {
-          const shortcut = shortcuts.find((s) => s.appid.toString() === changedPath.appId)!;
-          shortcut.icon = changedPath.targetPath === "REMOVE" ? "" : changedPath.targetPath;
-        }
-      }
-      originalAppLibraryCache.set(structuredClone(libraryCache));
-      appLibraryCache.set(libraryCache);
-      
-      originalSteamShortcuts.set(structuredClone(shortcuts));
-      steamShortcuts.set(shortcuts);
-
-      let logoPosEntries = Object.entries(steamLogoPos);
-      logoPosEntries = logoPosEntries.filter(([ _, logoPos ]) => {
-        return logoPos?.logoPosition && logoPos.logoPosition.pinnedPosition !== "REMOVE";
-      });
-
-      const logoPos = Object.fromEntries(logoPosEntries);
-      originalLogoPositions.set(structuredClone(logoPos));
-      steamLogoPositions.set(structuredClone(logoPos));
-      
-      const skippedIcons = (changedPaths as ChangedPath[]).filter((path) => path.targetPath === "REMOVE" && path.sourcePath !== "REMOVE");
-      
-      if (skippedIcons.length > 0) {
-        get(showErrorSnackbar)({ message: `Saved, but ${skippedIcons.length} icon(s) can't be set` });
-        LogController.warn(`Steam has no icon to replace for: ${skippedIcons.map((path) => path.appId).join(", ")}.`);
-      } else {
-        get(showInfoSnackbar)({ message: "Changes saved" });
-      }
-      LogController.log("Saved changes.");
     }
 
-    canSave.set(false);
+    const logoPosEntries = Object.entries(steamLogoPos).filter(([ _, logoPos ]) => {
+      return logoPos?.logoPosition && logoPos.logoPosition.pinnedPosition !== "REMOVE";
+    });
+    const logoPos = Object.fromEntries(logoPosEntries);
+    originalLogoPositions.set(structuredClone(logoPos));
+    if (JSON.stringify(get(steamLogoPositions)) === writtenLogoPos) steamLogoPositions.set(structuredClone(logoPos));
+
+    const skippedIcons = changedPaths.filter((path) => path.targetPath === "REMOVE" && path.sourcePath !== "REMOVE");
+
+    if (skippedIcons.length > 0) {
+      get(showErrorSnackbar)({ message: `Saved, but ${skippedIcons.length} icon(s) can't be set` });
+      LogController.warn(`Steam has no icon to replace for: ${skippedIcons.map((path) => path.appId).join(", ")}.`);
+    } else {
+      get(showInfoSnackbar)({ message: "Changes saved" });
+    }
+    LogController.log("Saved changes.");
+
+    canSave.set(AppController.hasUnsavedChanges());
     return true;
   }
 
@@ -209,6 +286,11 @@ export class AppController {
    * ? Logging complete.
    */
   static discardChanges(): void {
+    if (AppController.isSaving) {
+      get(showErrorSnackbar)({ message: "Your changes are being saved" });
+      return;
+    }
+
     const originalCache = get(originalAppLibraryCache);
     appLibraryCache.set(structuredClone(originalCache));
 
@@ -242,6 +324,11 @@ export class AppController {
    * @param appId The id of the app to clear changes for.
    */
   static discardChangesForGame(appId: string): void {
+    if (AppController.isSaving) {
+      get(showErrorSnackbar)({ message: "Your changes are being saved" });
+      return;
+    }
+
     const originalCache = get(originalAppLibraryCache);
     const originalLogoCache = get(originalLogoPositions);
     const originalShortcuts = get(originalSteamShortcuts);
@@ -275,7 +362,7 @@ export class AppController {
     get(showInfoSnackbar)({ message: "Changes discarded" });
     LogController.log(`Discarded changes for ${appId}.`);
     
-    canSave.set(!((JSON.stringify(originalCache) === JSON.stringify(appCache)) && (JSON.stringify(originalLogoCache) === JSON.stringify(logoPositionCache))));
+    canSave.set(AppController.hasUnsavedChanges());
   }
 
   /**
@@ -488,7 +575,7 @@ export class AppController {
    * @returns A list of [appid, name].
    */
   private static getUniqueShortcutNames(shortcuts: SteamShortcut[]): [string, string][] {
-    const entries = shortcuts.map((shortcut): [string, string] => [ shortcut.appid.toString(), shortcut.AppName ]);
+    const entries = shortcuts.map((shortcut): [string, string] => [ shortcut.appid.toString(), SteamController.getShortcutName(shortcut) ]);
     return entries.filter(([ _, name ]) => name && entries.filter((entry) => entry[1] === name).length === 1);
   }
 
@@ -500,10 +587,53 @@ export class AppController {
   }
 
   /**
+   * Updates all shortcuts whose icon was deleted from the user's grid folder. Expects that there are no unsaved changes.
+   */
+  static async updateDeletedShortcutIcons(): Promise<void> {
+    const shortcuts = get(steamShortcuts);
+    const libraryCache = get(appLibraryCache);
+    let hasChanged = false;
+
+    for (const shortcut of shortcuts) {
+      const appId = shortcut.appid.toString();
+      const fileName = shortcut.icon?.split(/[\\/]/).pop();
+
+      // ? Icons that weren't set by the app are none of its business.
+      if (!fileName?.startsWith(`${appId}_icon.`)) continue;
+      if (await fs.exists(shortcut.icon).catch(() => true)) continue;
+
+      shortcut.icon = libraryCache[appId]?.Icon ?? "";
+      hasChanged = true;
+    }
+
+    if (!hasChanged) return;
+
+    steamShortcuts.set(shortcuts);
+    canSave.set(true);
+    await AppController.saveChanges();
+  }
+
+  /**
+   * Checks if the games are loaded, notifies the user if not.
+   */
+  private static areGamesLoaded(): boolean {
+    if (!get(loadingGames) && SteamController.knownSteamAppIds.length > 0) return true;
+
+    get(showErrorSnackbar)({ message: "Your games aren't loaded yet" });
+    LogController.warn("The list of games is not loaded.");
+    return false;
+  }
+
+  /**
    * Prompts the user to select a .zip file containing steam game art.
    * ? Logging complete.
    */
   static async importGrids(): Promise<void> {
+    if (get(loadingGames)) {
+      get(showErrorSnackbar)({ message: "Your games aren't loaded yet" });
+      return;
+    }
+
     LogController.log("Prompting user to grids.");
     const shortcuts = get(steamShortcuts);
     const idsMapEntries = AppController.getUniqueShortcutNames(shortcuts).map(([ shortcutId, name ]) => [ name, shortcutId ]);
@@ -531,11 +661,19 @@ export class AppController {
         }
       }
 
+      steamShortcuts.set(shortcuts);
+
+      const savedIcons = await AppController.saveChanges();
+      await AppController.reloadGrids();
+
+      if (!savedIcons) {
+        // ? The images are imported, only the icons in the shortcuts.vdf are missing.
+        canSave.set(true);
+        return;
+      }
+
       get(showInfoSnackbar)({ message: "Import successful" });
       LogController.log("Successfully imported user's grids.");
-      
-      await AppController.saveChanges();
-      await AppController.reloadGrids();
     } else {
       LogController.log("Import grids cancelled.");
     }
@@ -546,29 +684,36 @@ export class AppController {
    * ? Logging complete.
    */
   static async exportGrids(): Promise<void> {
+    if (get(loadingGames)) {
+      get(showErrorSnackbar)({ message: "Your games aren't loaded yet" });
+      return;
+    }
+
     LogController.log("Prompting user to export.");
     const shortcuts = get(steamShortcuts);
     const games = get(steamGames);
     const manualGames = get(manualSteamGames);
 
-    let platformEntries: [string, string][] = shortcuts.map((shortcut) => { return [ shortcut.appid.toString(), "nonsteam" ]; });
+    // ? Also contains the games that aren't shown.
+    let platformEntries: [string, string][] = SteamController.knownSteamAppIds.map((appId) => [ appId, "steam" ]);
+    platformEntries = platformEntries.concat(shortcuts.map((shortcut) => { return [ shortcut.appid.toString(), "nonsteam" ]; }));
     platformEntries = platformEntries.concat([ ...games, ...manualGames ].map((game) => { return [ game.appid.toString(), "steam" ]; }));
     const platformIdMap = Object.fromEntries(platformEntries);
 
     const shortcutNamesMap = Object.fromEntries(AppController.getUniqueShortcutNames(shortcuts));
 
-    let success: boolean;
+    let numSkipped: number | null;
 
     try {
-      success = await RustInterop.exportGridsToZip(get(activeUserId).toString(), platformIdMap, shortcutNamesMap);
+      numSkipped = await RustInterop.exportGridsToZip(get(activeUserId).toString(), platformIdMap, shortcutNamesMap);
     } catch (e: any) {
       get(showErrorSnackbar)({ message: "Export failed." });
       LogController.error(`Export failed. ${e}`);
       return;
     }
 
-    if (success) {
-      get(showInfoSnackbar)({ message: "Export successful" });
+    if (numSkipped !== null) {
+      get(showInfoSnackbar)({ message: numSkipped === 0 ? "Export successful" : `Exported, skipped ${numSkipped} image(s) of unknown games` });
       LogController.log("Successfully exported user's grids.");
     } else {
       LogController.log("Export grids cancelled.");
@@ -597,10 +742,19 @@ export class AppController {
    * @param selectedGameIds The list of ids of games to delete grids for.
    */
   static async cleanDeadGrids(preset: "clean" | "custom", selectedGameIds: string[], ): Promise<void> {
-    if (preset === "clean" && (get(loadingGames) || SteamController.knownSteamAppIds.length === 0)) {
-      get(showErrorSnackbar)({ message: "Your games aren't loaded yet" });
-      LogController.warn("Skipped cleaning, because the list of games is not loaded.");
-      return;
+    if (preset === "clean") {
+      if (!AppController.areGamesLoaded()) return;
+
+      if (!SteamController.knowsAllApps) {
+        const shouldContinue = await DialogController.ask(
+          "Your List of Games Might Be Incomplete",
+          "WARNING",
+          "Steam Art Manager could only find games that you have already played. Artwork of all other games will be permanently deleted. Going online with a Steam API key gives you the full list. Do you want to continue?",
+          "Yes",
+          "No"
+        );
+        if (!shouldContinue) return;
+      }
     }
 
     const userId = get(activeUserId).toString();
@@ -616,6 +770,7 @@ export class AppController {
 
     const conflicts = await RustInterop.cleanGrids(userId, preset as string, appids, selectedGameIds);
     await AppController.reloadGrids();
+    await AppController.updateDeletedShortcutIcons();
 
     if ("error" in conflicts) {
       get(showErrorSnackbar)({ message: "Cleaning failed." });
@@ -718,8 +873,10 @@ export class AppController {
 
       if (shouldContinue) {
         AppController.discardChanges();
+        canSave.set(false);
 
         activeUserId.set(parseInt(userId));
+        selectedGameAppId.set("");
 
         // ? The previous user's data must never be saved for the new user.
         for (const store of [ steamGames, nonSteamGames, steamShortcuts, originalSteamShortcuts ]) store.set([]);
@@ -752,9 +909,10 @@ export class AppController {
   }
 
   /**
-   * Reloads the Steam apps.
+   * Reloads the Steam apps. Discards unsaved changes.
    */
   static async reloadSteamGames(): Promise<void> {
+    canSave.set(false);
     await AppController.loadGames();
   }
 }

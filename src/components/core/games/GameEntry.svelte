@@ -43,10 +43,8 @@
   let steamLogoPos = $derived($steamLogoPositions[game.appid]?.logoPosition);
 
   let hasCustomArt = $derived(
-    $currentPlatform === Platforms.STEAM && $unfilteredLibraryCache[game.appid]
-      ? $appLibraryCache[game.appid]?.[$gridType] !==
-          $unfilteredLibraryCache[game.appid][$gridType]
-      : false,
+    ($appLibraryCache[game.appid]?.[$gridType] ?? "") !==
+      ($unfilteredLibraryCache[game.appid]?.[$gridType] ?? ""),
   );
   let hasCustomName = $derived(!!$customGameNames[game.appid]);
 

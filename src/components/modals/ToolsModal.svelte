@@ -21,24 +21,36 @@
   };
 
   /**
+   * Asks the user to save their changes, if there are any.
+   * @param action What the user is about to do.
+   * @returns Whether there are no unsaved changes left.
+   */
+  async function ensureSaved(action: string): Promise<boolean> {
+    if (!$canSave) return true;
+
+    const shouldSave = await DialogController.ask(
+      "Found in Progress Changes",
+      "WARNING",
+      `You need to save your changes before ${action}. Would you like to save?`,
+      "Yes",
+      "No",
+    );
+
+    return shouldSave && (await AppController.saveChanges()) && !$canSave;
+  }
+
+  /**
    * Wrapper function for handling when the Clean Grids action is selected.
    */
   async function onCleanGridsClick(): Promise<void> {
-    if ($canSave) {
-      const shouldSaveAndOpen = await DialogController.ask(
-        "Found in Progress Changes",
-        "WARNING",
-        "You need to save your changes before cleaning. Would you like to save?",
-        "Yes",
-        "No",
-      );
+    if (await ensureSaved("cleaning")) $showCleanGridsModal = true;
+  }
 
-      if (shouldSaveAndOpen) {
-        if (await AppController.saveChanges()) $showCleanGridsModal = true;
-      }
-    } else {
-      $showCleanGridsModal = true;
-    }
+  /**
+   * Wrapper function for handling when the Import action is selected.
+   */
+  async function onImportClick(): Promise<void> {
+    if (await ensureSaved("importing")) await AppController.importGrids();
   }
 
   const toolsList: Tool[] = [
@@ -50,7 +62,7 @@
     {
       name: "Import",
       icon: Import,
-      onClick: AppController.importGrids,
+      onClick: onImportClick,
     },
     {
       name: "Batch Apply",

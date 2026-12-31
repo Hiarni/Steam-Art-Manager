@@ -18,7 +18,7 @@ use home::home_dir;
 const MAX_IMPORT_SIZE: u64 = 200 * 1024 * 1024;
 
 /// The file types that are imported from a zip.
-const IMAGE_EXTENSIONS: [&str; 7] = ["png", "jpg", "jpeg", "webp", "gif", "ico", "tga"];
+const IMAGE_EXTENSIONS: [&str; 8] = ["png", "jpg", "jpeg", "webp", "webm", "gif", "ico", "tga"];
 
 /// Gets the app id, grid type and file extension from the name of a grid file.
 /// Returns None for all files that don't belong to Steam's grids.
@@ -125,17 +125,18 @@ fn get_import_grid_name(
     return Some((platform.to_owned(), id, grid_name));
 }
 
-/// Writes all grids to a zip file. Returns the number of entries.
+/// Writes all grids to a zip file. Returns the number of entries and of the skipped files.
 fn write_grids_zip(
     grids_dir_path: &Path,
     zip_file: File,
     platform_id_map: &Map<String, Value>,
     id_name_map: &Map<String, Value>,
-) -> Result<usize, Box<dyn Error>> {
+) -> Result<(usize, usize), Box<dyn Error>> {
     let mut zip_writer: zip::ZipWriter<File> = zip::ZipWriter::new(zip_file);
     let entry_options =
         SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     let mut num_entries = 0;
+    let mut num_skipped = 0;
 
     for dir_entry in read_dir(grids_dir_path)? {
         let entry = dir_entry?;
@@ -149,6 +150,7 @@ fn write_grids_zip(
             continue;
         };
         let Some(platform) = platform_id_map.get(&id).and_then(Value::as_str) else {
+            num_skipped += 1;
             continue;
         };
 
@@ -162,7 +164,7 @@ fn write_grids_zip(
 
     zip_writer.finish()?.sync_all()?;
 
-    return Ok(num_entries);
+    return Ok((num_entries, num_skipped));
 }
 
 /// Generates a Grids zip file export. An existing file is only replaced if the export succeeded.
@@ -171,7 +173,7 @@ fn generate_grids_zip(
     zip_file_path: &Path,
     platform_id_map: &Map<String, Value>,
     id_name_map: &Map<String, Value>,
-) -> Result<usize, Box<dyn Error>> {
+) -> Result<(usize, usize), Box<dyn Error>> {
     let mut temp_name = zip_file_path.as_os_str().to_owned();
     temp_name.push(".part");
     let temp_path = PathBuf::from(temp_name);
@@ -179,14 +181,18 @@ fn generate_grids_zip(
     let result = File::create(&temp_path)
         .map_err(Box::from)
         .and_then(|file| write_grids_zip(grids_dir_path, file, platform_id_map, id_name_map))
-        .and_then(|num_entries| {
+        .and_then(|(num_entries, num_skipped)| {
+            if num_entries == 0 {
+                return Err("There are no grids to export.".into());
+            }
+
             let num_written = zip::ZipArchive::new(File::open(&temp_path)?)?.len();
             if num_written != num_entries {
                 return Err("The zip file is incomplete.".into());
             }
 
             fs::rename(&temp_path, zip_file_path)?;
-            return Ok(num_entries);
+            return Ok((num_entries, num_skipped));
         });
 
     if result.is_err() {
@@ -196,6 +202,36 @@ fn generate_grids_zip(
     return result;
 }
 
+/// Removes the images that were replaced by an imported one with another file extension.
+fn remove_replaced_grids(grids_dir_path: &Path, imported_files: &[String]) -> io::Result<()> {
+    let imported_files: Vec<String> = imported_files
+        .iter()
+        .map(|name| name.to_lowercase())
+        .collect();
+    let imported_grids: Vec<(String, String)> = imported_files
+        .iter()
+        .filter_map(|name| parse_grid_name(name))
+        .map(|(id, grid_type, _)| (id, grid_type))
+        .collect();
+
+    for dir_entry in read_dir(grids_dir_path)? {
+        let entry = dir_entry?;
+        let filename = entry.file_name().to_string_lossy().to_lowercase();
+        let Some((id, grid_type, _)) = parse_grid_name(&filename) else {
+            continue;
+        };
+
+        if entry.file_type()?.is_file()
+            && !imported_files.contains(&filename)
+            && imported_grids.contains(&(id, grid_type))
+        {
+            fs::remove_file(entry.path())?;
+        }
+    }
+
+    return Ok(());
+}
+
 /// Sets the users grids from a Grids zip file. Returns the number of imported grids and the new shortcut icons.
 fn set_grids_from_zip(
     grids_dir_path: &Path,
@@ -203,7 +239,7 @@ fn set_grids_from_zip(
     name_id_map: &Map<String, Value>,
 ) -> Result<(usize, Map<String, Value>), Box<dyn Error>> {
     let mut icon_map: Map<String, Value> = Map::new();
-    let mut num_imported = 0;
+    let mut imported_files: Vec<String> = Vec::new();
 
     let mut zip_reader = zip::ZipArchive::new(BufReader::new(File::open(zip_file_path)?))?;
 
@@ -239,21 +275,24 @@ fn set_grids_from_zip(
                 Value::String(dest_path.to_string_lossy().replace("\\", "/")),
             );
         }
-        num_imported += 1;
+        imported_files.push(file_name);
     }
 
-    return Ok((num_imported, icon_map));
+    remove_replaced_grids(grids_dir_path, &imported_files)?;
+
+    return Ok((imported_files.len(), icon_map));
 }
 
 #[tauri::command]
 /// Exports the users grids to a Grids zip file.
+/// Returns the number of images that don't belong to any known game, or null if it was cancelled.
 pub async fn export_grids_to_zip(
     app_handle: AppHandle,
     steam_path: String,
     steam_active_user_id: String,
     platform_id_map: Map<String, Value>,
     id_name_map: Map<String, Value>,
-) -> Result<bool, String> {
+) -> Result<Option<usize>, String> {
     let file_dialog = app_handle
         .dialog()
         .file()
@@ -284,13 +323,17 @@ pub async fn export_grids_to_zip(
         .map_err(|err| err.to_string());
 
         match export_res {
-            Ok(num_entries) => {
+            Ok((num_entries, num_skipped)) => {
                 logger::log_core(
                     &app_handle,
-                    format!("Successfully exported {} grids.", num_entries).as_str(),
+                    format!(
+                        "Successfully exported {} grids. Skipped {} of unknown games.",
+                        num_entries, num_skipped
+                    )
+                    .as_str(),
                     0,
                 );
-                return Ok(true);
+                return Ok(Some(num_skipped));
             }
             Err(err) => {
                 logger::log_core(
@@ -304,7 +347,7 @@ pub async fn export_grids_to_zip(
     }
 
     logger::log_core(&app_handle, "No save location was chosen.", 0);
-    return Ok(false);
+    return Ok(None);
 }
 
 #[tauri::command]
@@ -464,7 +507,7 @@ mod tests {
             json!({ "20": name }).as_object().unwrap(),
         )
         .unwrap();
-        assert_eq!(num_exported, 3);
+        assert_eq!(num_exported, (3, 1));
 
         let (num_imported, icons) = set_grids_from_zip(
             &dir.join("other"),
@@ -489,11 +532,40 @@ mod tests {
         let zip_path = dir.join("export.zip");
         fs::write(&zip_path, "previous").unwrap();
 
-        let res = generate_grids_zip(&dir.join("missing"), &zip_path, &Map::new(), &Map::new());
+        fs::write(dir.join("grid/10p.png"), "x").unwrap();
 
-        assert!(res.is_err());
-        assert_eq!(fs::read_to_string(&zip_path).unwrap(), "previous");
-        assert!(!dir.join("export.zip.part").exists());
+        // The second one has grids, but the games aren't known.
+        for grids_dir in ["missing", "grid"] {
+            let res = generate_grids_zip(&dir.join(grids_dir), &zip_path, &Map::new(), &Map::new());
+
+            assert!(res.is_err());
+            assert_eq!(fs::read_to_string(&zip_path).unwrap(), "previous");
+            assert!(!dir.join("export.zip.part").exists());
+        }
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn imported_grids_replace_those_with_another_extension() {
+        let dir = test_dir("extension");
+        let grids = dir.join("other");
+        for file in ["10p.png", "10.json", "10_hero.png", "11p.png"] {
+            fs::write(grids.join(file), "old").unwrap();
+        }
+        let zip_path = dir.join("import.zip");
+        let mut writer = zip::ZipWriter::new(File::create(&zip_path).unwrap());
+        writer
+            .start_file("steam__10__capsule.jpg", SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(b"new").unwrap();
+        writer.finish().unwrap();
+
+        set_grids_from_zip(&grids, &zip_path, &Map::new()).unwrap();
+        assert_eq!(
+            file_names(&grids),
+            ["10.json", "10_hero.png", "10p.jpg", "11p.png"]
+        );
 
         fs::remove_dir_all(dir).unwrap();
     }

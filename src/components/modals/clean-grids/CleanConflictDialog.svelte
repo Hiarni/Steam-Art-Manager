@@ -42,7 +42,7 @@
       $cleanConflicts = [];
       $showInfoSnackbar({ message: "Finished cleaning!" });
       LogController.log("Finished cleaning!");
-      AppController.reloadGrids();
+      AppController.reloadGrids().then(AppController.updateDeletedShortcutIcons);
     }
   }
 

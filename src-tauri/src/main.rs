@@ -275,6 +275,13 @@ async fn add_steam_to_scope(app_handle: AppHandle) -> String {
 }
 
 #[tauri::command]
+/// Opens the folder of the log file.
+async fn open_log_directory(app_handle: AppHandle) -> Result<(), String> {
+    let log_dir = app_handle.path().app_log_dir().map_err(|e| e.to_string())?;
+    return open::that_detached(log_dir).map_err(|e| e.to_string());
+}
+
+#[tauri::command]
 /// Toggles the dev tools for the current window.
 async fn toggle_dev_tools(app_handle: AppHandle, enable: bool) {
     let window = app_handle
@@ -310,6 +317,7 @@ fn main() {
       grids_cache_loader::get_cache_data,
       add_path_to_scope,
       toggle_dev_tools,
+      open_log_directory,
       add_steam_to_scope,
       zip_controller::export_grids_to_zip,
       zip_controller::import_grids_from_zip,

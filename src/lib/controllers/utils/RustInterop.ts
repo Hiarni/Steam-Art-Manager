@@ -70,6 +70,13 @@ export class RustInterop {
   }
 
   /**
+   * Opens the folder of the log file.
+   */
+  static async openLogDirectory(): Promise<void> {
+    await invoke("open_log_directory");
+  }
+
+  /**
    * Toggles the window dev tools on/off.
    * @param enable Whether to enable or disable the window dev tools.
    */
@@ -170,10 +177,10 @@ export class RustInterop {
    * @param activeUserId The id of the active user.
    * @param platformIdMap A map of game/app ids to their platform.
    * @param idNameMap A map of shortcut ids to their name.
-   * @returns A promise resolving to true if the operation suceeded, false if it was cancelled.
+   * @returns A promise resolving to the number of skipped images, or null if it was cancelled.
    */
-  static async exportGridsToZip(activeUserId: string, platformIdMap: Record<string, string>, idNameMap: Record<string, string>): Promise<boolean> {
-    return await invoke<boolean>("export_grids_to_zip", {
+  static async exportGridsToZip(activeUserId: string, platformIdMap: Record<string, string>, idNameMap: Record<string, string>): Promise<number | null> {
+    return await invoke<number | null>("export_grids_to_zip", {
       steamPath: RustInterop.steamPath,
       steamActiveUserId: activeUserId,
       platformIdMap: platformIdMap,
@@ -242,7 +249,7 @@ export class RustInterop {
    * @param originalShortcutIcons The map of shortcutIds to original icons.
    * @returns A promise resolving to a string of serialized changed tuples.
    */
-  static async saveChanges(activeUserId: string, currentArt: Record<string, LibraryCacheEntry>, originalArt: Record<string, LibraryCacheEntry>, shortcutIcons: Record<string, string>, originalShortcutIcons: Record<string, string>, changedLogoPositions: Record<string, string>): Promise<ChangedPath[] | { error: string }> {
+  static async saveChanges(activeUserId: string, currentArt: Record<string, LibraryCacheEntry>, originalArt: Record<string, LibraryCacheEntry>, shortcutIcons: Record<string, string>, originalShortcutIcons: Record<string, string>, changedLogoPositions: Record<string, string>): Promise<ChangedPath[] | { error: string, applied?: ChangedPath[] }> {
     const res = await invoke<string>("save_changes", { steamPath: RustInterop.steamPath, currentArt: JSON.stringify(currentArt), originalArt: JSON.stringify(originalArt), steamActiveUserId: activeUserId, shortcutIcons: shortcutIcons, originalShortcutIcons: originalShortcutIcons, changedLogoPositions: changedLogoPositions });
     return JSON.parse(res);
   }

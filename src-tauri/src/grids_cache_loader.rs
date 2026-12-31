@@ -5,7 +5,7 @@ use crate::types::GridInfo;
 use crate::types::LIBRARY_CACHE_TYPES;
 use crate::zip_controller::parse_grid_name;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::fs::DirEntry;
 use std::path::PathBuf;
@@ -131,7 +131,15 @@ fn add_library_file_to_cache(
             grid_cache_entry = entry.as_object().unwrap().to_owned();
         }
 
-        library_cache_entry.insert(type_key.to_owned(), Value::String(path_str.clone()));
+        // ? A replaced icon has the same path as the original one, only its backup tells the difference.
+        let backup_path = format!("{}.sarm-original", path_str);
+        let original_path = match fs::metadata(&backup_path) {
+            Ok(metadata) if metadata.len() == 0 => String::new(),
+            Ok(_) => backup_path,
+            Err(_) => path_str.clone(),
+        };
+
+        library_cache_entry.insert(type_key.to_owned(), Value::String(original_path));
         if !grid_cache_entry.contains_key(type_key) {
             grid_cache_entry.insert(type_key.to_owned(), Value::String(path_str));
         }
@@ -260,6 +268,19 @@ async fn filter_library_dir(
     return unfiltered_cache;
 }
 
+/// Removes all apps that only have a single image in the library cache. Images set by the user always count.
+fn remove_incomplete_entries(
+    grid_cache_data: &mut Map<String, Value>,
+    apps_with_own_grids: &HashSet<String>,
+    shortcut_ids: &[String],
+) {
+    grid_cache_data.retain(|app_id, entry| {
+        return entry.as_object().is_some_and(|grids| grids.len() >= 2)
+            || apps_with_own_grids.contains(app_id)
+            || shortcut_ids.contains(app_id);
+    });
+}
+
 #[tauri::command]
 /// Gets the cache data for the user's grids.
 pub async fn get_cache_data(
@@ -279,13 +300,12 @@ pub async fn get_cache_data(
     )
     .await;
 
+    let apps_with_own_grids: HashSet<String> = grid_cache_data.keys().cloned().collect();
+
     let unfiltered_cache =
         filter_library_dir(&app_handle, steam_path, &steam_apps, &mut grid_cache_data).await;
 
-    grid_cache_data.retain(|app_id, entry| {
-        let num_keys = entry.as_object().unwrap().keys().len();
-        return num_keys >= 2 || shortcut_ids.contains(app_id);
-    });
+    remove_incomplete_entries(&mut grid_cache_data, &apps_with_own_grids, &shortcut_ids);
 
     logger::log_core(
         &app_handle,
@@ -294,4 +314,52 @@ pub async fn get_cache_data(
     );
 
     return (unfiltered_cache, grid_cache_data, logo_configs);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn games_with_a_single_own_image_are_kept() {
+        let mut cache = json!({
+            "1": { "Capsule": "1p.png" },
+            "2": { "Icon": "abc.jpg" },
+            "3": { "Icon": "abc.jpg", "Hero": "hero.jpg" },
+            "4": {},
+        })
+        .as_object()
+        .unwrap()
+        .to_owned();
+
+        remove_incomplete_entries(
+            &mut cache,
+            &HashSet::from(["1".to_owned()]),
+            &["4".to_owned()],
+        );
+        assert_eq!(cache.keys().collect::<Vec<_>>(), ["1", "3", "4"]);
+    }
+
+    #[test]
+    fn replaced_icons_differ_from_the_original() {
+        let dir = std::env::temp_dir().join(format!("sarm-loader-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let icon = dir.join("abc.jpg");
+        let backup = dir.join("abc.jpg.sarm-original");
+        let mut original_of = || {
+            let (mut grids, mut unfiltered) = (Map::new(), Map::new());
+            add_library_file_to_cache(icon.clone(), "1", "icon", &mut grids, &mut unfiltered);
+            assert_eq!(grids["1"]["Icon"], icon.to_str().unwrap());
+            return unfiltered["1"]["Icon"].as_str().unwrap().to_owned();
+        };
+
+        assert_eq!(original_of(), icon.to_str().unwrap());
+        fs::write(&backup, "").unwrap();
+        assert_eq!(original_of(), "");
+        fs::write(&backup, "original").unwrap();
+        assert_eq!(original_of(), backup.to_str().unwrap());
+
+        fs::remove_dir_all(dir).unwrap();
+    }
 }
