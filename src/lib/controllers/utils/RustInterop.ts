@@ -255,13 +255,7 @@ export class RustInterop {
    * @returns A promise resolving to true if the file was successfully downloaded.
    */
   static async downloadGrid(gridUrl: string, destPath: string, timeout: number): Promise<string> {
-    let timedOut = false;
-
-    setTimeout(() => timedOut = true, timeout - 1);
-
-    const status = await invoke<string>("download_grid", { gridUrl: gridUrl, destPath: destPath, timeout: timeout });
-
-    return timedOut ? "timedOut" : status;
+    return await invoke<string>("download_grid", { gridUrl: gridUrl, destPath: destPath, timeout: timeout });
   }
 
   /**

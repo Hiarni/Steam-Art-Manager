@@ -11,14 +11,13 @@ mod zip_controller;
 
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_fs::FsExt;
-use tauri_plugin_http::reqwest::Client;
+use tauri_plugin_http::reqwest::{self, Client};
 use tauri_plugin_window_state;
 
 use std::{
-    fs::{self, File},
-    io::Write,
+    fs,
     panic::{self, Location},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::exit,
     time::Duration,
 };
@@ -37,8 +36,63 @@ struct Payload {
     cwd: String,
 }
 
+/// Downloads an image. Returns "timedOut" or "failed" and the reason if it didn't work.
+async fn download_image(
+    url: &str,
+    dest_path: &Path,
+    timeout: Duration,
+) -> Result<(), (&'static str, String)> {
+    let request_error = |e: reqwest::Error| {
+        let status = if e.is_timeout() { "timedOut" } else { "failed" };
+        (status, e.to_string())
+    };
+    let file_error = |e: std::io::Error| ("failed", e.to_string());
+
+    // ? Limits the time without any progress, big images are allowed to take longer.
+    let http_client = Client::builder()
+        .connect_timeout(timeout)
+        .read_timeout(timeout)
+        .build()
+        .map_err(request_error)?;
+
+    let response = http_client
+        .get(url)
+        .send()
+        .await
+        .and_then(|response| response.error_for_status())
+        .map_err(request_error)?;
+
+    let content_type = response
+        .headers()
+        .get("content-type")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if content_type.starts_with("text/") || content_type.starts_with("application/json") {
+        return Err(("failed", format!("Received {} instead of an image", content_type)));
+    }
+
+    let bytes = response.bytes().await.map_err(request_error)?;
+    if bytes.is_empty() {
+        return Err(("failed", "The image is empty".to_owned()));
+    }
+
+    if let Some(parent) = dest_path.parent() {
+        fs::create_dir_all(parent).map_err(file_error)?;
+    }
+
+    // ? An existing file counts as downloaded, so it may only appear once it is complete.
+    let mut part_name = dest_path.as_os_str().to_owned();
+    part_name.push(".part");
+    let part_path = PathBuf::from(part_name);
+
+    return fs::write(&part_path, &bytes)
+        .and_then(|_| fs::rename(&part_path, dest_path))
+        .map_err(file_error);
+}
+
 #[tauri::command]
-/// Downloads a file from a url.
+/// Downloads a grid. The timeout is in milliseconds.
 async fn download_grid(
     app_handle: AppHandle,
     grid_url: String,
@@ -51,65 +105,31 @@ async fn download_grid(
         0,
     );
 
-    let http_client_res = Client::builder()
-        .timeout(Duration::from_secs(timeout))
-        .build();
-    let http_client: Client =
-        http_client_res.expect("Should have been able to successfully make the reqwest client.");
+    let result = download_image(
+        &grid_url,
+        Path::new(&dest_path),
+        Duration::from_millis(timeout),
+    )
+    .await;
 
-    let response_res = http_client.get(grid_url.clone()).send().await;
-
-    if response_res.is_ok() {
-        let response = response_res
-            .ok()
-            .expect("Should have been able to get response from ok result.");
-        let response_bytes = response
-            .bytes()
-            .await
-            .expect("Should have been able to await getting response bytes.");
-
-        let mut dest_file: File = File::create(&dest_path).expect("Dest path should have existed.");
-        let write_res = dest_file.write_all(&response_bytes);
-
-        if write_res.is_ok() {
+    return match result {
+        Ok(()) => {
             logger::log_core(
                 &app_handle,
-                format!("Download of {} finished.", grid_url.clone()).as_str(),
+                format!("Download of {} finished.", grid_url).as_str(),
                 0,
             );
-            return String::from("success");
-        } else {
-            let err = write_res
-                .err()
-                .expect("Request failed, error should have existed.");
-            logger::log_core(
-                &app_handle,
-                format!(
-                    "Download of {} failed with {}.",
-                    grid_url.clone(),
-                    err.to_string()
-                )
-                .as_str(),
-                0,
-            );
-            return String::from("failed");
+            String::from("success")
         }
-    } else {
-        let err = response_res
-            .err()
-            .expect("Request failed, error should have existed.");
-        logger::log_core(
-            &app_handle,
-            format!(
-                "Download of {} failed with {}.",
-                grid_url.clone(),
-                err.to_string()
-            )
-            .as_str(),
-            0,
-        );
-        return String::from("failed");
-    }
+        Err((status, error)) => {
+            logger::log_core(
+                &app_handle,
+                format!("Download of {} failed with {}.", grid_url, error).as_str(),
+                1,
+            );
+            String::from(status)
+        }
+    };
 }
 
 #[tauri::command]

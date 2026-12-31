@@ -103,7 +103,7 @@ pub fn clean_out_log(app_handle: AppHandle) {
     let core_log_path: PathBuf = get_core_log_path(&app_handle);
     File::create(&core_log_path).expect("Core log path should have existed.");
 
-    let batch_apply_log_path: PathBuf = get_core_log_path(&app_handle);
+    let batch_apply_log_path: PathBuf = get_batch_apply_log_path(&app_handle);
     File::create(&batch_apply_log_path).expect("Batch Apply log path should have existed.");
 
     log_core(&app_handle, "Initialized logging file", 0);
