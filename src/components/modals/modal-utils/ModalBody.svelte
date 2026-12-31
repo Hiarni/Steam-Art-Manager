@@ -69,6 +69,15 @@
     }
   }
 
+  function onKeyDown(e: KeyboardEvent) {
+    // ? Browsers only allow to prevent the cancel event once, a second Escape would close the dialog.
+    if (e.key === "Escape" && !canClose) e.preventDefault();
+  }
+
+  function onNativeClose() {
+    if (open && !canClose) openModal(dialog);
+  }
+
   function onClick() {
     if (canClose) {
       onClose?.();
@@ -79,6 +88,8 @@
 
 <dialog
   oncancel={onCancel}
+  onkeydown={onKeyDown}
+  onclose={onNativeClose}
   onclick={(e) => {
     if (e.currentTarget === e.target) {
       onClick();

@@ -26,6 +26,26 @@ export class DialogController {
     }
   }
 
+  private static lastDialog: Promise<void> = Promise.resolve();
+
+  /**
+   * Shows a dialog once the previous one is closed. There is only one dialog, showing a second one would replace the first.
+   * @param setup Sets the content of the dialog.
+   */
+  private static async showWhenFree(setup: () => void): Promise<void> {
+    DialogController.lastDialog = DialogController.lastDialog.then(() => new Promise<void>((resolve) => {
+      setup();
+      showDialogModal.set(true);
+
+      const unsubscribe = showDialogModal.subscribe((isShown) => {
+        if (isShown) return;
+        // ? Never the case for the initial call, so unsubscribe is always defined.
+        unsubscribe();
+        resolve();
+      });
+    }));
+  }
+
   /**
    * Displays a message with a single button.
    * @param title The title of the dialog modal.
@@ -35,7 +55,7 @@ export class DialogController {
    */
   static async message(title: string, type: DialogModalType, message: string, confirmText: string): Promise<boolean> {
     await DialogController.logByType(type, title);
-    return new Promise((resolve) => {
+    return new Promise((resolve) => DialogController.showWhenFree(() => {
       dialogModalTitle.set(title);
       dialogModalType.set(type);
       dialogModalMessage.set(message);
@@ -43,9 +63,7 @@ export class DialogController {
       dialogModalConfirm.set(async () => resolve(true));
       dialogModalCancelText.set("");
       dialogModalCancel.set(async () => {});
-
-      showDialogModal.set(true);
-    });
+    }));
   }
 
   /**
@@ -58,7 +76,7 @@ export class DialogController {
    */
   static async ask(title: string, type: DialogModalType, message: string, confirmText: string, cancelText: string): Promise<boolean> {
     await DialogController.logByType(type, title);
-    return new Promise((resolve) => {
+    return new Promise((resolve) => DialogController.showWhenFree(() => {
       dialogModalTitle.set(title);
       
       dialogModalType.set(type);
@@ -67,9 +85,7 @@ export class DialogController {
       dialogModalConfirm.set(async () => resolve(true));
       dialogModalCancelText.set(cancelText);
       dialogModalCancel.set(async () => resolve(false));
-
-      showDialogModal.set(true);
-    });
+    }));
   }
 
   /**
