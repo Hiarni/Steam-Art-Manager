@@ -36,7 +36,12 @@ export class SettingsController {
   private static settings: Settings;
   private static subscriptions: Unsubscriber[] = [];
   private static oldValues: Record<string, any> = {};
-  private static decoder = new TextDecoder();
+  private static pendingWrite: Promise<void> = Promise.resolve();
+
+  /**
+   * Settings whose keys are created by the user. They must never be compared to the defaults.
+   */
+  private static readonly USER_KEYED_SETTINGS = [ "steamApiKeyMap", "customGameNames", "userSelectedGrids" ];
 
   /**
    * Initializes the SettingsController.
@@ -62,17 +67,62 @@ export class SettingsController {
     if (!(await fs.exists(appDir))) await fs.mkdir(appDir);
 
     const setsPath = await path.join(appDir, "settings.json");
-    if (!(await fs.exists(setsPath))) {
-      await fs.writeTextFile(setsPath, JSON.stringify(DEFAULT_SETTINGS, null, "\t"));
+    SettingsController.settingsPath = setsPath;
+  }
+
+  /**
+   * Writes the settings one after another. The current file is only replaced once the new one is complete.
+   */
+  private static writeSettings(settings: Settings): Promise<void> {
+    const write = async () => {
+      const tempPath = `${SettingsController.settingsPath}.tmp`;
+      await fs.writeTextFile(tempPath, JSON.stringify(settings));
+      await fs.rename(tempPath, SettingsController.settingsPath);
+    };
+
+    SettingsController.pendingWrite = SettingsController.pendingWrite.then(write).catch((e: any) => {
+      LogController.error(`Failed to write the settings. Error: ${e?.message ?? e}`);
+    });
+    return SettingsController.pendingWrite;
+  }
+
+  /**
+   * Reads the settings. Falls back to the backup of the last start if the file is damaged.
+   */
+  private static async readSettings(): Promise<any> {
+    const settingsPath = SettingsController.settingsPath;
+    const backupPath = `${settingsPath}.bak`;
+
+    for (const filePath of [ settingsPath, backupPath ]) {
+      if (!(await fs.exists(filePath))) continue;
+
+      try {
+        const settings = JSON.parse(await fs.readTextFile(filePath));
+        if (typeof settings !== "object" || settings === null) throw new Error("Not an object");
+
+        if (filePath === settingsPath) await fs.copyFile(settingsPath, backupPath);
+        return settings;
+      } catch (e: any) {
+        LogController.error(`Failed to read ${filePath}. Error: ${e?.message ?? e}`);
+        if (filePath === settingsPath) await fs.copyFile(settingsPath, `${settingsPath}.damaged`);
+      }
     }
 
-    SettingsController.settingsPath = setsPath;
+    return {};
   }
 
   /**
    * Migrate the settings structure to account for changes in the structure.
    */
-  private static migrateSettingsStructure(oldSettings: Settings): Settings {
+  private static migrateSettingsStructure(oldSettings: any): any {
+    oldSettings.windowSettings ??= {};
+    oldSettings.windowSettings.main ??= {};
+
+    // ? Older versions saved this as a boolean.
+    if (typeof oldSettings.windowSettings.main.gameViewType === "boolean") {
+      oldSettings.windowSettings.main.gameViewType = Number(oldSettings.windowSettings.main.gameViewType);
+    }
+
     if (oldSettings?.filters) {
       oldSettings.windowSettings.main.filters = oldSettings.filters ?? DEFAULT_SETTINGS.windowSettings.main.filters;
       delete oldSettings.filters;
@@ -95,15 +145,8 @@ export class SettingsController {
    * Gets the settings data and updates it if needed.
    */
   private static async loadSettingsFromSystem(): Promise<Settings> {
-    let currentSettings: any = {};
-
-    if (await fs.exists(SettingsController.settingsPath)) {
-      const fileRes = await fs.readFile(SettingsController.settingsPath);
-      const settings = SettingsController.decoder.decode(fileRes);
-      currentSettings = JSON.parse(settings);
-    }
-
-    let settings: Settings = { ...currentSettings };
+    // ? Has to happen first, fields that aren't part of the defaults get deleted below.
+    let settings: Settings = SettingsController.migrateSettingsStructure(await SettingsController.readSettings());
     
     const defaultSettings = structuredClone(DEFAULT_SETTINGS);
 
@@ -112,7 +155,7 @@ export class SettingsController {
       const defEntries = Object.entries(defaults);
 
       for (const [ key, val ] of defEntries) {
-        if (!curKeys.includes(key)) {
+        if (!curKeys.includes(key) || current[key] === null || typeof current[key] !== typeof val) {
           current[key] = val;
         } else if (typeof val === "object" && !Array.isArray(val)) {
           current[key] = recursivelySetNew(val, current[key]);
@@ -130,7 +173,7 @@ export class SettingsController {
       for (const key in current) {
         if (!defKeys.includes(key)) {
           delete current[key];
-        } else if (typeof current[key] === "object" && !Array.isArray(current[key]) && key !== "steamApiKeyMap") {
+        } else if (typeof current[key] === "object" && !Array.isArray(current[key]) && !SettingsController.USER_KEYED_SETTINGS.includes(key)) {
           current[key] = recursivelyDeleteOld(defaults[key], current[key])
         }
       }
@@ -140,11 +183,9 @@ export class SettingsController {
 
     settings = recursivelyDeleteOld(defaultSettings, settings);
     
-    settings = SettingsController.migrateSettingsStructure(settings);
-
     settings.version = APP_VERSION;
 
-    await fs.writeTextFile(SettingsController.settingsPath, JSON.stringify(settings));
+    await SettingsController.writeSettings(settings);
 
     LogController.log("Finished checking settings for new app version and/or migration.");
 
@@ -210,7 +251,7 @@ export class SettingsController {
    * @param value The setting's value
    */
   static async set<T>(key: string, value: T) {
-    SettingsController.setOnChange(key)(value);
+    await SettingsController.setOnChange(key)(value);
   }
 
   private static setOnChange<T>(key: string): (value: T) => Promise<void> {
@@ -223,7 +264,7 @@ export class SettingsController {
     }
 
     return async (value: T) => {
-      if (!SettingsController.oldValues[key] || JSON.stringify(SettingsController.oldValues[key]) !== JSON.stringify(value)) {
+      if (JSON.stringify(SettingsController.oldValues[key]) !== JSON.stringify(value)) {
         parentObject[lastKey] = value;
         if (typeof value === "object") {
           SettingsController.oldValues[key] = structuredClone(value);
@@ -231,9 +272,10 @@ export class SettingsController {
           SettingsController.oldValues[key] = value;
         }
         
-        await fs.writeTextFile(SettingsController.settingsPath, JSON.stringify(SettingsController.settings));
+        await SettingsController.writeSettings(SettingsController.settings);
         
-        LogController.log(`Updated setting ${key} to ${JSON.stringify(value)}.`);
+        // ? API keys must not end up in the log, users share it when reporting issues.
+        LogController.log(key.toLowerCase().includes("apikey") ? `Updated setting ${key}.` : `Updated setting ${key} to ${JSON.stringify(value)}.`);
       }
     }
   }
@@ -339,6 +381,8 @@ export class SettingsController {
       let manualSteamGamesSetting = SettingsController.settings.manualSteamGames;
       manualSteamGamesSetting = manualSteamGamesSetting.map((game) => ({
         ...game,
+        // ? Older versions saved ids that were entered by hand as text.
+        appid: Number(game.appid),
         type: game.type ?? "Game"
       }))
       SettingsController.oldValues["manualSteamGames"] = structuredClone(manualSteamGamesSetting);
@@ -361,7 +405,7 @@ export class SettingsController {
       cacheSelectedGrids.set(cacheSelectedGridsSetting);
   
       const userSelectedGridsSetting = SettingsController.settings.userSelectedGrids;
-      SettingsController.oldValues["userSelectedGrids"] = userSelectedGridsSetting;
+      SettingsController.oldValues["userSelectedGrids"] = structuredClone(userSelectedGridsSetting);
       userSelectedGrids.set(userSelectedGridsSetting);
 
   
@@ -486,7 +530,7 @@ export class SettingsController {
       filterGridsBy.subscribe(SettingsController.setOnChange("windowSettings.main.filterBy")),
   
       // * See src/windows/Main.svelte for `windowSettings.main.panels` handling.
-      renderGamesInList.subscribe(SettingsController.setOnChange("windowSettings.main.gameViewType")),
+      renderGamesInList.subscribe((renderInList) => SettingsController.set("windowSettings.main.gameViewType", Number(renderInList))),
       gridImageSize.subscribe(SettingsController.setOnChange("windowSettings.main.gridImageSize")),
       gridType.subscribe(SettingsController.setOnChange("windowSettings.main.type")),
       showCachedGrids.subscribe(SettingsController.setOnChange("windowSettings.main.showCached")),
