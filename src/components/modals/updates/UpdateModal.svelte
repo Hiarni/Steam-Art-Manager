@@ -10,7 +10,6 @@
   import { Button } from "@interactables";
   import { ProgressIndicator } from "@layout";
   import { canSave, showErrorSnackbar } from "@stores/AppState";
-  import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import ModalBody from "../modal-utils/ModalBody.svelte";
   import UpdateField from "./UpdateField.svelte";
@@ -23,7 +22,25 @@
   });
 
   let step: "changelog" | "download" | "restart" = $state("changelog");
-  let formattedDate = $state(t("No date provided"));
+  let formattedDate = $derived.by(() => {
+    const dateString = $updateManifest?.date;
+    if (!dateString) return t("No date provided");
+
+    let date = new Date(dateString);
+
+    if (isNaN(date.getTime())) {
+      date = new Date(
+        dateString.replace(/(\+|-)(\d{2}):(\d{2}):(\d{2})$/, "$1$2:$3"),
+      );
+    }
+    if (isNaN(date.getTime())) return t("No date provided");
+
+    return new Intl.DateTimeFormat(getLocale(), {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }).format(date);
+  });
 
   let title = $derived(
     step === "changelog"
@@ -105,31 +122,6 @@
       open = false;
     }
   }
-
-  onMount(() => {
-    let dateString = $updateManifest?.date;
-
-    if (dateString) {
-      let date = new Date(dateString);
-
-      if (isNaN(date.getTime())) {
-        dateString = dateString.replace(
-          /(\+|-)(\d{2}):(\d{2}):(\d{2})$/,
-          "$1$2:$3",
-        );
-        date = new Date(dateString);
-      }
-
-      const lang = getLocale();
-      const formatter = new Intl.DateTimeFormat(lang, {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      });
-
-      formattedDate = formatter.format(date);
-    }
-  });
 </script>
 
 <ModalBody
