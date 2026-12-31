@@ -19,6 +19,7 @@
   let searchQuery: string = $state("");
   let selectedGame: SGDBGame | null = $state(null);
   let results: SGDBGame[] = $state([]);
+  let latestRequest = 0;
 
   /**
    * Function to run when a game is selected.
@@ -33,15 +34,15 @@
    * @param query The query to use.
    */
   async function searchGame(query: string): Promise<void> {
-    if (query === "") {
-      results = [];
-    } else {
-      const searchRes = await CacheController.searchForGame(query);
-      const steamGames = searchRes.filter((game: SGDBGame) =>
-        game.types.includes("steam"),
-      );
-      results = steamGames;
-    }
+    const currentRequest = ++latestRequest;
+    const searchRes =
+      query === "" ? [] : await CacheController.searchForGame(query);
+
+    // ? Responses can arrive in a different order.
+    if (currentRequest !== latestRequest) return;
+
+    if (!searchRes) $showErrorSnackbar({ message: "Request Timed Out!" });
+    results = (searchRes ?? []).filter((game) => game.types.includes("steam"));
   }
 
   /**

@@ -6,30 +6,14 @@
 
   let { label = "", value = $bindable() }: Props = $props();
 
-  let internalValue = "";
-
   /**
-   * Checks if a value is a number.
-   * @param value The value to check.
-   * @returns Whether the value is a number or not.
-   */
-  function isNumber(value: any): boolean {
-    return !isNaN(value);
-  }
-
-  /**
-   * Handles the field's input events.
+   * Handles the field's input events. Everything except digits is ignored.
    * @param e The event.
    */
   function handleInput(e: Event): void {
-    let oldValue = internalValue;
-    let newValue = (e.target as HTMLInputElement).value;
-
-    if (isNumber(newValue)) {
-      internalValue = newValue;
-    } else {
-      (e.target as HTMLInputElement).value = oldValue;
-    }
+    const input = e.target as HTMLInputElement;
+    value = Number(input.value.replace(/\D/g, ""));
+    input.value = value.toString();
   }
 </script>
 
@@ -44,7 +28,7 @@
   <input
     type="text"
     placeholder={value.toString()}
-    bind:value
+    {value}
     oninput={handleInput}
   />
 </div>

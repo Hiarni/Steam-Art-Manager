@@ -343,7 +343,7 @@ export class SettingsController {
     if (debugModeSetting) await RustInterop.toggleDevTools(true);
 
     const appTypesSetting = SettingsController.settings.appTypes;
-    SettingsController.oldValues["appTypes"] = appTypesSetting;
+    SettingsController.oldValues["appTypes"] = structuredClone(appTypesSetting);
     appTypes.set(appTypesSetting);
 
     const steamInstallPathSetting = SettingsController.settings.steamInstallPath;
@@ -371,7 +371,7 @@ export class SettingsController {
       }
   
       const steamApiKeyMapSetting = SettingsController.settings.steamApiKeyMap;
-      SettingsController.oldValues["steamApiKeyMap"] = steamApiKeyMapSetting
+      SettingsController.oldValues["steamApiKeyMap"] = structuredClone(steamApiKeyMapSetting);
       if (steamApiKeyMapSetting[activeUserId] && steamApiKeyMapSetting[activeUserId] !== "") {
         steamKey.set(steamApiKeyMapSetting[activeUserId]);
         needsSteamKey.set(false);

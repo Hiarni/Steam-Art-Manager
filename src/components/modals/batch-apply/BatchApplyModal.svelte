@@ -72,7 +72,12 @@
   {/snippet}
   {#snippet controls()}
     <Button label="Cancel" onClick={cancel} width="47.5%" />
-    <Button label="Apply" onClick={batchApply} width="47.5%" />
+    <Button
+      label="Apply"
+      onClick={batchApply}
+      width="47.5%"
+      disabled={selectedGameIds.length === 0}
+    />
   {/snippet}
 </ModalBody>
 

@@ -7,6 +7,7 @@
     Platforms,
     selectedGameAppId,
     selectedSteamGridGameId,
+    showErrorSnackbar,
     showInfoSnackbar,
   } from "@stores/AppState";
   import { showOriginalGridsModal } from "@stores/Modals";
@@ -38,40 +39,59 @@
 
   let loadingType = $state("");
 
-  async function setOriginalAsset(type: keyof typeof imageSources) {
+  // ? The Steam appid, non steam games have a different one.
+  let steamAppid: string | null = null;
+
+  async function setOriginalAsset(type: GridTypes) {
+    const imageSource = imageSources[type as keyof typeof imageSources];
+    if (!steamAppid || !imageSource || loadingType !== "") return;
+
+    const gameId = $selectedGameAppId;
     loadingType = type;
 
-    CacheController.cacheOriginalAsset(
-      $selectedGameAppId,
-      imageSources[type],
-      type,
-    ).then((localPath) => {
+    try {
+      const localPath = await CacheController.cacheOriginalAsset(
+        steamAppid,
+        imageSource,
+        type,
+      );
+
       if (localPath !== "") {
-        AppController.setCustomArt(localPath);
+        AppController.setCustomArt(localPath, type, gameId);
         $showInfoSnackbar({ message: "Asset applied!" });
-        loadingType = "";
       }
-    });
+    } finally {
+      loadingType = "";
+    }
   }
 
   async function load() {
-    let appid: string | null = $selectedGameAppId;
+    steamAppid = $selectedGameAppId;
 
     if ($currentPlatform === Platforms.NON_STEAM) {
-      appid = await CacheController.getAppidForSGDBGame({
-        id: parseInt($selectedSteamGridGameId),
-        name: "",
-        types: [],
-        verified: true,
-        numResultPages: 0,
-      });
+      steamAppid =
+        $selectedSteamGridGameId === "None"
+          ? null
+          : await CacheController.getAppidForSGDBGame({
+              id: parseInt($selectedSteamGridGameId),
+              name: "",
+              types: [],
+              verified: true,
+              numResultPages: 0,
+            });
     }
 
+    if (!steamAppid) {
+      $showErrorSnackbar({ message: "No Steam version of this game found!" });
+      return;
+    }
+
+    const baseUrl = `https://steamcdn-a.akamaihd.net/steam/apps/${steamAppid}`;
     imageSources = {
-      Capsule: `https://steamcdn-a.akamaihd.net/steam/apps/${appid}/${STEAM_API_FILES.Capsule}`,
-      "Wide Capsule": `https://steamcdn-a.akamaihd.net/steam/apps/${appid}/${STEAM_API_FILES["Wide Capsule"]}`,
-      Hero: `https://steamcdn-a.akamaihd.net/steam/apps/${appid}/${STEAM_API_FILES.Hero}`,
-      Logo: `https://steamcdn-a.akamaihd.net/steam/apps/${appid}/${STEAM_API_FILES.Logo}`,
+      Capsule: `${baseUrl}/${STEAM_API_FILES.Capsule}`,
+      "Wide Capsule": `${baseUrl}/${STEAM_API_FILES["Wide Capsule"]}`,
+      Hero: `${baseUrl}/${STEAM_API_FILES.Hero}`,
+      Logo: `${baseUrl}/${STEAM_API_FILES.Logo}`,
     };
   }
 

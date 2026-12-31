@@ -365,13 +365,12 @@ export class AppController {
   /**
    * Sets the provided art for the current game and grid type.
    * @param path The path of the new art.
+   * @param selectedGridType The type to set. Defaults to the selected one.
+   * @param selectedGameId The game to set it for. Defaults to the selected one.
    * ? Logging complete.
    */
-  static setCustomArt(path: string): void {
-    const type = get(gridType);
-    const selectedGameId = get(selectedGameAppId);
+  static setCustomArt(path: string, selectedGridType = get(gridType), selectedGameId = get(selectedGameAppId)): void {
     const gameName = get(selectedGameName);
-    const selectedGridType = get(gridType);
     const gameImages = get(appLibraryCache);
 
     if (!gameImages[selectedGameId]) {
@@ -381,10 +380,10 @@ export class AppController {
     
     gameImages[selectedGameId][selectedGridType] = path;
 
-    if (get(currentPlatform) === Platforms.NON_STEAM && type === GridTypes.ICON) {
+    if (selectedGridType === GridTypes.ICON) {
       const shortcuts = get(steamShortcuts);
-      const shortcut = shortcuts.find((s) => s.appid.toString() === selectedGameId)!;
-      shortcut.icon = path;
+      const shortcut = shortcuts.find((s) => s.appid.toString() === selectedGameId);
+      if (shortcut) shortcut.icon = path;
       steamShortcuts.set(shortcuts);
     }
 
@@ -409,14 +408,15 @@ export class AppController {
     const selectedGameId = get(selectedGameAppId);
     const gameName = get(selectedGameName);
     const selectedGridType = get(gridType);
-    const gameImages = get(appLibraryCache);
 
     const localPath = await CacheController.getGridImage(id, imgUrl);
     
     if (localPath) {
       if (get(cacheSelectedGrids)) {
-        await CacheController.cacheSelectedGrid(get(selectedGameAppId), image, localPath);
+        await CacheController.cacheSelectedGrid(selectedGameId, selectedGridType, image, localPath);
       }
+
+      const gameImages = get(appLibraryCache);
 
       if (!gameImages[selectedGameId]) {
         // @ts-ignore
@@ -425,10 +425,10 @@ export class AppController {
 
       gameImages[selectedGameId][selectedGridType] = localPath;
       
-      if (get(currentPlatform) === Platforms.NON_STEAM && selectedGridType === GridTypes.ICON) {
+      if (selectedGridType === GridTypes.ICON) {
         const shortcuts = get(steamShortcuts);
-        const shortcut = shortcuts.find((s) => s.appid.toString() === selectedGameId)!;
-        shortcut.icon = localPath;
+        const shortcut = shortcuts.find((s) => s.appid.toString() === selectedGameId);
+        if (shortcut) shortcut.icon = localPath;
         steamShortcuts.set(shortcuts);
       }
 

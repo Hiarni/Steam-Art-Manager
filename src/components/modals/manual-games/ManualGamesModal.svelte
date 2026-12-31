@@ -40,6 +40,14 @@
   ];
 
   /**
+   * Allows saving if the list is different from the saved one.
+   */
+  function updateCanSave(): void {
+    canSave =
+      JSON.stringify(originalManualGames) !== JSON.stringify(tempManualGames);
+  }
+
+  /**
    * Adds a game to the new manual games list.
    * @param game The new game to add.
    */
@@ -54,10 +62,7 @@
     } else {
       LogController.log(`Added manually added game ${game.name}.`);
       tempManualGames.push(game);
-      tempManualGames = [...tempManualGames];
-      canSave =
-        structuredClone(originalManualGames) !==
-        structuredClone(tempManualGames);
+      updateCanSave();
     }
   }
 
@@ -69,16 +74,14 @@
     LogController.log(`Removed manually added game ${game.name}.`);
     const index = tempManualGames.findIndex((g) => g.appid === game.appid);
     tempManualGames.splice(index, 1);
-    tempManualGames = [...tempManualGames];
-    canSave =
-      structuredClone(originalManualGames) !== structuredClone(tempManualGames);
+    updateCanSave();
   }
 
   /**
    * Adds all of the provided games.
    */
   async function saveChanges() {
-    $manualSteamGames = structuredClone(tempManualGames);
+    $manualSteamGames = $state.snapshot(tempManualGames);
 
     const originalAppLibCache = $originalAppLibraryCache;
     const appLibCache = $appLibraryCache;

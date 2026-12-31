@@ -186,8 +186,7 @@ export class CacheController {
     return localImagePath;
   }
 
-  static async cacheSelectedGrid(appId: string, image: SGDBImage, localPath: string): Promise<void> {
-    const type = get(gridType)
+  static async cacheSelectedGrid(appId: string, type: GridTypes, image: SGDBImage, localPath: string): Promise<void> {
     const selectedGrids = get(userSelectedGrids);
     const imageURL = image.url.toString();
     const fileName = imageURL.substring(imageURL.lastIndexOf("/") + 1);
@@ -409,13 +408,13 @@ export class CacheController {
    * @param query The search query to use.
    * @returns A promise resolving to the results array, or null if the request timed out.
    */
-  static async searchForGame(query: string): Promise<SGDBGame[]> {
+  static async searchForGame(query: string): Promise<SGDBGame[] | null> {
     try {
       return await this.client!.searchGame(query);
     } catch (e: any) {
       const error = e as RequestError;
       LogController.warn(`SGDB Search Request "${query}" timed out. Message: ${error.message}`);
-      return [];
+      return null;
     }
   }
 
@@ -463,8 +462,10 @@ export class CacheController {
 
     const gridsCopy = structuredClone(get(appLibraryCache));
     const shortcutsCopy = structuredClone(get(steamShortcuts));
-    const selectedGridType = get(gridType);
     const filters = get(dbFilters);
+
+    batchApplyWasCancelled.set(false);
+    batchApplyProgress.set(0);
 
     let numFinished = 0;
     let totalGrids = appIds.length;
@@ -487,7 +488,7 @@ export class CacheController {
           const appidInt = parseInt(appid);
           let gameName: string;
           let isSteamGame = true;
-          let message: string;
+          let message = "";
 
           if (steamGameNameMap[appid]) {
             gameName = steamGameNameMap[appid];
@@ -496,36 +497,43 @@ export class CacheController {
             gameName = nonSteamGameNameMap[appid];
           }
 
-          const sgdbGameId = await this.chooseSteamGridGameId(appid, gameName, isSteamGame ? Platforms.STEAM : Platforms.NON_STEAM, false);
-          const grids = await this.fetchGrids(appid, false, sgdbGameId, selectedGridType, 0, filters);
-          const filtered = grids.images;
+          try {
+            const sgdbGameId = await this.chooseSteamGridGameId(appid, gameName, isSteamGame ? Platforms.STEAM : Platforms.NON_STEAM, false);
+            const grids = await this.fetchGrids(appid, false, sgdbGameId, selectedGridType, 0, filters);
+            const filtered = grids.images;
           
-          if (filtered.length > 0) {
-            const grid = filtered[0];
+            if (filtered.length > 0) {
+              const grid = filtered[0];
 
-            // @ts-ignore
-            if (!gridsCopy[appid]) gridsCopy[appid] = {};
+              // @ts-ignore
+              if (!gridsCopy[appid]) gridsCopy[appid] = {};
             
-            let imgUrl = grid.url.toString();
-            if (imgUrl.endsWith("?")) imgUrl = imgUrl.substring(0, imgUrl.length - 1);
+              let imgUrl = grid.url.toString();
+              if (imgUrl.endsWith("?")) imgUrl = imgUrl.substring(0, imgUrl.length - 1);
 
-            const localPath = await this.getGridImage(appid, imgUrl, false);
+              const localPath = await this.getGridImage(appid, imgUrl, false);
             
-            if (localPath) {
-              if (!isSteamGame && selectedGridType === GridTypes.ICON) {
-                shortcutsNeedUpdate = true;
-                const shortcut = shortcutsCopy.find((s: SteamShortcut) => s.appid === appidInt)!;
-                shortcut.icon = localPath;
-              }
+              if (localPath) {
+                if (!isSteamGame && selectedGridType === GridTypes.ICON) {
+                  const shortcut = shortcutsCopy.find((s: SteamShortcut) => s.appid === appidInt);
+                  if (shortcut) {
+                    shortcutsNeedUpdate = true;
+                    shortcut.icon = localPath;
+                  }
+                }
     
-              gridsCopy[appid][selectedGridType] = localPath;
+                gridsCopy[appid][selectedGridType] = localPath;
               
-              message = `Applied ${selectedGridType} to ${gameName}.`;
+                message = `Applied ${selectedGridType} to ${gameName}.`;
+              } else {
+                message = `Failed to apply ${selectedGridType} to ${gameName}.`;
+              }
             } else {
-              message = `Failed to applied ${selectedGridType} to ${gameName}.`;
+              message = `No ${selectedGridType === GridTypes.HERO ? `${selectedGridType}e` : selectedGridType}s with these filters for ${gameName}.`;
             }
-          } else {
-            message = `No ${selectedGridType === GridTypes.HERO ? `${selectedGridType}e` : selectedGridType}s with these filters for ${gameName}.`;
+          } catch (e: any) {
+            // ? One game must not stop the whole batch.
+            message = `Failed to apply ${selectedGridType} to ${gameName}. Error: ${e?.message ?? e}`;
           }
 
           batchApplyMessage.set(message);

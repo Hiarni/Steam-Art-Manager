@@ -72,7 +72,15 @@
     }
   }
 
-  let canSave = $state(false);
+  let hasChanges = $state(false);
+  let invalidFields = $state({
+    steamInstallLocation: false,
+    steamGridKey: false,
+    steamAPIKey: false,
+  });
+  let canSave = $derived(
+    hasChanges && !Object.values(invalidFields).includes(true),
+  );
 
   let users = $derived(
     Object.values($steamUsers).map((user) => {
@@ -162,7 +170,7 @@
 
     LogController.log("Saved settings.");
     $showInfoSnackbar({ message: "Settings saved!" });
-    canSave = false;
+    hasChanges = false;
 
     onClose();
   }
@@ -186,7 +194,7 @@
 
     LogController.log("Reverted settings.");
 
-    canSave = false;
+    hasChanges = false;
 
     open = false;
   }
@@ -243,12 +251,9 @@
             description={"The root of your Steam installation. The default on Windows is <b>C:/Program Files (x86)/Steam</b> and <b>/home/deck/.steam/steam</b> on Linux. You must restart after changing this."}
             value={steamInstallLocation}
             onChange={(path, isValid) => {
-              if (isValid) {
-                steamInstallLocation = path;
-                canSave = true;
-              } else {
-                canSave = false;
-              }
+              steamInstallLocation = path;
+              invalidFields.steamInstallLocation = !isValid;
+              hasChanges = true;
             }}
             useValidator
             validPathMessage={"Path is a valid Steam install"}
@@ -260,12 +265,9 @@
             description={'Needed to load art from SteamGridDB.com. To create one, go to <a href="https://www.steamgriddb.com">Steamgrid</a>, sign in and go to preferences, then API.'}
             value={steamGridKey}
             onChange={(value, isValid) => {
-              if (value !== "" && isValid) {
-                steamGridKey = value;
-                canSave = true;
-              } else {
-                canSave = false;
-              }
+              steamGridKey = value;
+              invalidFields.steamGridKey = !(value !== "" && isValid);
+              hasChanges = true;
             }}
             required
           />
@@ -275,12 +277,9 @@
             notes={'Recommended for large libraries. It does <b>NOT</b> matter what domain you put in, It just needs to be a valid url. When in doubt do "http://YOUR_STEAM_USERNAME.com".'}
             value={steamAPIKey}
             onChange={(value, isValid) => {
-              if (isValid) {
-                steamAPIKey = value;
-                canSave = true;
-              } else {
-                canSave = false;
-              }
+              steamAPIKey = value;
+              invalidFields.steamAPIKey = !isValid;
+              hasChanges = true;
             }}
             canBeEmpty
           />
@@ -290,7 +289,7 @@
             value={useCEFInjectionSetting}
             onChange={(value) => {
               useCEFInjectionSetting = value;
-              canSave = true;
+              hasChanges = true;
             }}
             experimental
           />
@@ -301,7 +300,7 @@
             value={appTypesSetting}
             onChange={(value) => {
               appTypesSetting = value;
-              canSave = true;
+              hasChanges = true;
             }}
           />
           <ToggleFieldEntry
@@ -310,7 +309,7 @@
             value={cacheSelectedGridsSetting}
             onChange={(value) => {
               cacheSelectedGridsSetting = value;
-              canSave = true;
+              hasChanges = true;
             }}
           >
             <Button
@@ -324,7 +323,7 @@
             value={previewGridsOnClickSetting}
             onChange={(value) => {
               previewGridsOnClickSetting = value;
-              canSave = true;
+              hasChanges = true;
             }}
           />
           <DropdownEntry
@@ -336,7 +335,7 @@
             value={users && users.length > 0 ? selectedUserId : "placeholder"}
             onChange={(id) => {
               selectedUserId = id;
-              canSave = true;
+              hasChanges = true;
             }}
           />
           <ToggleFieldEntry
@@ -345,7 +344,7 @@
             value={autoGenLogoPosSetting}
             onChange={(value) => {
               autoGenLogoPosSetting = value;
-              canSave = true;
+              hasChanges = true;
             }}
             steamBug
           />
@@ -355,7 +354,7 @@
             value={debugModeSetting}
             onChange={(value) => {
               debugModeSetting = value;
-              canSave = true;
+              hasChanges = true;
             }}
           />
         </div>

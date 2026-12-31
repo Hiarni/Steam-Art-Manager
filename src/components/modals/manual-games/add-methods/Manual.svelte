@@ -9,6 +9,9 @@
 
   let { onGameSave }: Props = $props();
 
+  // ? Steam stores them as unsigned 32 bit integers.
+  const MAX_APP_ID = 0xffffffff;
+
   let gameName: string = $state("");
   let appId: number = $state(0);
 
@@ -50,7 +53,7 @@
       label="Add Game"
       onClick={saveWrapper}
       width="48.5%"
-      disabled={gameName === "" || appId === 0}
+      disabled={gameName === "" || appId === 0 || appId > MAX_APP_ID}
     />
   </div>
 </div>

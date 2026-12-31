@@ -46,6 +46,7 @@
 <ModalBody
   title={"Batch Apply Progress"}
   {open}
+  canClose={$batchApplyProgress === 100}
   onClose={() => {
     open = false;
   }}

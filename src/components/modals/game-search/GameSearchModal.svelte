@@ -31,6 +31,7 @@
   );
 
   let results: SGDBGame[] = $state([]);
+  let latestRequest = 0;
 
   /**
    * The function to run when the modal closes.
@@ -64,16 +65,21 @@
    * @param query The query to use.
    */
   async function makeRequest(query: string): Promise<void> {
+    const currentRequest = ++latestRequest;
+
     loading = true;
     requestTimedOut = false;
     const res = await CacheController.searchForGame(query);
 
+    // ? Responses can arrive in a different order.
+    if (currentRequest !== latestRequest) return;
+
     if (res) {
-      results = res as SGDBGame[];
+      results = res;
     } else {
       requestTimedOut = true;
       results = [];
-      $showErrorSnackbar({ message: "Requst Timed Out!" });
+      $showErrorSnackbar({ message: "Request Timed Out!" });
     }
 
     loading = false;
