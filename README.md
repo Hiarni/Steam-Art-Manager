@@ -2,18 +2,21 @@
 
 <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <b>Deutsch</b> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <a href="README.en.md">English</a>
 
+<img src="src-tauri/icons/icon.png" width="112" alt="Steam Art Manager">
+
 # Steam Art Manager
 
 **Eigene Bilder für deine Steam-Bibliothek: Cover, Banner, Hintergründe, Logos und Icons.**
 
 Für Windows und Linux · Bilder von SteamGridDB oder aus eigenen Dateien
 
+![Version](https://img.shields.io/github/v/release/Hiarni/Steam-Art-Manager?label=Version&color=5b6cff)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white)
 ![Svelte](https://img.shields.io/badge/Svelte-5-ff3e00?logo=svelte&logoColor=white)
 ![Rust](https://img.shields.io/badge/Rust-Backend-dea584?logo=rust&logoColor=white)
 ![Lizenz](https://img.shields.io/badge/Lizenz-GPL--3.0-f5a623)
 
-[**Herunterladen**](../../releases/latest) · [**Änderungen**](CHANGELOG.md)
+[**Herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
 </div>
 
