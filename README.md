@@ -31,7 +31,7 @@ Die Dateien liegen beim [neuesten Release](../../releases/latest):
 | Linux (Debian, Ubuntu) | `Steam.Art.Manager_…_amd64.deb` |
 | Linux (andere) | `Steam.Art.Manager_…_amd64.AppImage` ausführbar machen und starten |
 
-Das Programm sucht nicht selbst nach Updates. Neue Versionen gibt es nur hier.
+Beim Start fragt das Programm bei GitHub nach, ob es eine neue Version gibt, und zeigt, was sich geändert hat. Nach deiner Zustimmung lädt und installiert es sie; unsignierte oder veränderte Dateien werden abgelehnt. Beim `.deb`-Paket öffnet es nur die Download-Seite. *Skip* schließt die Meldung bis zum nächsten Start.
 
 ## Was das Programm kann
 
@@ -148,7 +148,9 @@ unter `src-tauri/target/release/bundle/` (`msi` unter Windows, `deb` und `AppIma
 
 ## Grundlage
 
-Dieses Repo baut auf [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 von Travis Lane (Tormak) auf. Es ist eine eigene Weiterentwicklung und nicht das offizielle Projekt. Die Update-Prüfung des Originals ist entfernt, damit es diese Version nicht überschreibt. Der Changelog bis 3.31.0 stammt aus dem Original.
+Dieses Repo baut auf [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 von Travis Lane (Tormak) auf. Es ist eine eigene Weiterentwicklung und nicht das offizielle Projekt. Seit Dezember 2026 wird es hier verändert; Updates kommen nur aus diesem Repo, nicht vom Original. Der Changelog bis 3.31.0 stammt aus dem Original.
+
+Steam ist eine Marke der Valve Corporation. Dieses Projekt steht in keiner Verbindung zu Valve, Steam oder SteamGridDB.
 
 Das Original nennt als Hilfen und Vorbilder: [doZenn](https://github.com/doZenn) (Rat rund um SteamGridDB), [Steam ROM Manager](https://github.com/SteamGridDB/steam-rom-manager), [SteamGridDB Decky Plugin](https://github.com/SteamGridDB/decky-steamgriddb), [SGDBoop](https://github.com/SteamGridDB/SGDBoop) und [node-binary-vdf](https://github.com/cbartondock/node-binary-vdf).
 
@@ -158,4 +160,4 @@ Das Original nennt als Hilfen und Vorbilder: [doZenn](https://github.com/doZenn)
 - Der VDF-Parser in `crates/new-vdf-parser` steht unter der [GNU LGPL 2.1](crates/new-vdf-parser/LICENSE).
 - Das Programm-Icon beruht auf dem Eimer-Icon von Font Awesome ([Font Awesome License](https://fontawesome.com/license)).
 
-Copyright Travis Lane (Tormak)
+Copyright Travis Lane (Tormak), Änderungen seit Dezember 2026 von Hiarni

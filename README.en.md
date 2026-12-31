@@ -31,7 +31,7 @@ The files are attached to the [latest release](../../releases/latest):
 | Linux (Debian, Ubuntu) | `Steam.Art.Manager_…_amd64.deb` |
 | Linux (others) | Make `Steam.Art.Manager_…_amd64.AppImage` executable and start it |
 
-The app does not look for updates on its own. New versions are only available here.
+On startup the app asks GitHub whether there is a new version and shows what has changed. After you agree, it downloads and installs the version; unsigned or altered files are rejected. The `.deb` package only gets a link to the download page. *Skip* closes the message until the next start.
 
 ## What it does
 
@@ -148,7 +148,9 @@ into `src-tauri/target/release/bundle/` (`msi` on Windows, `deb` and `AppImage` 
 
 ## Origin
 
-This repo is based on [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 by Travis Lane (Tormak). It is a separate continuation and not the official project. The original's update check has been removed so it cannot replace this version. The changelog up to 3.31.0 comes from the original.
+This repo is based on [Steam Art Manager](https://github.com/Tormak9970/Steam-Art-Manager) 3.32.0 by Travis Lane (Tormak). It is a separate continuation and not the official project. It has been changed since December 2026; updates come only from this repo, not from the original. The changelog up to 3.31.0 comes from the original.
+
+Steam is a trademark of Valve Corporation. This project is not affiliated with Valve, Steam or SteamGridDB.
 
 The original credits these for help and reference: [doZenn](https://github.com/doZenn) (advice on SteamGridDB), [Steam ROM Manager](https://github.com/SteamGridDB/steam-rom-manager), [SteamGridDB Decky Plugin](https://github.com/SteamGridDB/decky-steamgriddb), [SGDBoop](https://github.com/SteamGridDB/SGDBoop) and [node-binary-vdf](https://github.com/cbartondock/node-binary-vdf).
 
@@ -158,4 +160,4 @@ The original credits these for help and reference: [doZenn](https://github.com/d
 - The VDF parser in `crates/new-vdf-parser` is licensed under the [GNU LGPL 2.1](crates/new-vdf-parser/LICENSE).
 - The app icon is based on the Font Awesome bucket icon ([Font Awesome License](https://fontawesome.com/license)).
 
-Copyright Travis Lane (Tormak)
+Copyright Travis Lane (Tormak), changes since December 2026 by Hiarni

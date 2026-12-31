@@ -4,9 +4,11 @@
     AppController,
     DialogController,
     LogController,
+    RustInterop,
     SettingsController,
   } from "@controllers";
   import { canSave, isOnline } from "@stores/AppState";
+  import { showUpdateModal, updateManifest } from "@stores/Modals";
   import { Window } from "@tauri-apps/api/window";
   import { exit } from "@tauri-apps/plugin-process";
   import { onDestroy, onMount } from "svelte";
@@ -65,6 +67,18 @@
     }
   }
 
+  /**
+   * Looks for a new version. The app is usable in the meantime.
+   */
+  async function checkForUpdate(): Promise<void> {
+    try {
+      $updateManifest = await RustInterop.checkForUpdate();
+      $showUpdateModal = $updateManifest !== null;
+    } catch (e: any) {
+      LogController.warn(`Failed to check for updates: ${e?.message ?? e}`);
+    }
+  }
+
   onMount(() => {
     window.addEventListener("error", onError);
 
@@ -88,6 +102,8 @@
 
       AppController.init();
     })();
+
+    if ($isOnline) checkForUpdate();
   });
 
   onDestroy(async () => {

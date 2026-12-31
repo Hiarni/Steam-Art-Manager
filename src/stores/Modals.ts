@@ -1,4 +1,4 @@
-import type { Update } from "@tauri-apps/plugin-updater";
+import type { UpdateInfo } from "@types";
 import type { CleanConflict, DialogModalType, SGDBGame, SGDBImage } from "@types";
 import { writable } from "svelte/store";
 
@@ -24,7 +24,7 @@ export const showCleanConflictDialog = writable(false);
 export const cleanConflicts = writable<CleanConflict[]>([]);
 
 export const showUpdateModal = writable(false);
-export const updateManifest = writable<Update | null>(null);
+export const updateManifest = writable<UpdateInfo | null>(null);
 
 export const showSteamPathModal = writable(false);
 export const steamPathModalClose = writable(async () => {});

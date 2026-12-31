@@ -99,3 +99,23 @@ export type SteamClientFilterData = {
   tags: Record<number, string>,
   collections: Collection[]
 }
+
+/**
+ * A new version of the app.
+ */
+export type UpdateInfo = {
+  version: string,
+  currentVersion: string,
+  date: string | null,
+  notes: string,
+  pageUrl: string,
+  canInstall: boolean
+}
+
+/**
+ * The number of bytes of the update that are downloaded.
+ */
+export type UpdateProgress = {
+  downloaded: number,
+  total: number
+}

@@ -1,8 +1,12 @@
 name: Release
 
 # Von Hand starten (Actions > Release > Run workflow). Version und Tag kommen aus package.json.
+# Das Release bleibt ein Entwurf: Erst nach dem Signieren am eigenen PC wird es veröffentlicht,
+# denn die App nimmt nur signierte Updates an.
 on:
   workflow_dispatch:
+
+permissions: {}
 
 jobs:
   create-release:
@@ -14,12 +18,12 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # Ein Entwurf vorab, damit beide Builds in dasselbe Release hochladen.
       - name: Create Release
         id: create-release
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const { version } = require("./package.json");
@@ -46,13 +50,13 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
       - name: Install Rust Stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
       - name: Install Dependencies (Linux Only)
         if: matrix.platform == 'ubuntu-24.04'
@@ -69,28 +73,42 @@ jobs:
       - name: Install Frontend Dependencies
         run: bun install
 
+      # Der Bau der Oberfläche muss vor den Rust-Tests da sein.
+      - name: Test
+        run: |
+          bun run build
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          cargo test --locked --manifest-path crates/new-vdf-parser/Cargo.toml
+
       - name: Build App
-        uses: tauri-apps/tauri-action@v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           releaseId: ${{ needs.create-release.outputs.release_id }}
           tauriScript: "bun tauri"
 
-  publish-release:
+  # Die Prüfsummen braucht das Signieren.
+  add-checksums:
     needs: [create-release, build-tauri]
     permissions:
       contents: write
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Publish Release
-        uses: actions/github-script@v7
+      - name: Add Checksums
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
         with:
           script: |
-            await github.rest.repos.updateRelease({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: ${{ needs.create-release.outputs.release_id }},
-              draft: false
+            const release = { owner: context.repo.owner, repo: context.repo.repo, release_id: Number(process.env.RELEASE_ID) };
+            const { data } = await github.rest.repos.getRelease(release);
+            const suffixes = ["_x64_en-US.msi", "_amd64.AppImage", "_amd64.deb"];
+            const rows = suffixes.map((suffix) => {
+              const asset = data.assets.find((a) => a.name.endsWith(suffix));
+              if (!asset?.digest?.startsWith("sha256:")) throw new Error(`Paket oder Prüfsumme fehlt: ${suffix}`);
+              return `| ${asset.name} | \`${asset.digest.slice(7)}\` |`;
             });
+            const table = ["| SHA-256 | |", "|:--|:--|", ...rows].join("\n");
+            await github.rest.repos.updateRelease({ ...release, body: `${data.body.trimEnd()}\n\n${table}\n` });

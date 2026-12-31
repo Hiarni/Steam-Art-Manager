@@ -6,6 +6,7 @@ mod handle_changes;
 mod start_menu_tiles;
 mod steam;
 mod types;
+mod update;
 mod utils;
 mod zip_controller;
 
@@ -328,7 +329,11 @@ fn main() {
       steam::lifecycle::check_steam_running_frontend,
       steam::lifecycle::await_steam_start_frontend,
       steam::lifecycle::await_steam_restart_frontend,
+      update::check_for_update,
+      update::download_update,
+      update::install_update,
     ])
+    .manage(update::UpdateState::default())
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_http::init())
     .plugin(tauri_plugin_dialog::init())
@@ -371,10 +376,10 @@ fn main() {
         }
 
         logger::log_to_file(&log_file_path_buf, &log_message, 2);
-        logger::log_to_file(&log_file_path_buf, "Please open an issue at https://github.com/Tormak9970/Steam-Art-Manager/issues", 2);
+        logger::log_to_file(&log_file_path_buf, "Please open an issue at https://github.com/Hiarni/Steam-Art-Manager/issues", 2);
 
         let dialog = app_handle.dialog()
-          .message("Check your log file for more information, and please open an issue at https://github.com/Tormak9970/Steam-Art-Manager/issues")
+          .message("Check your log file for more information, and please open an issue at https://github.com/Hiarni/Steam-Art-Manager/issues")
           .title("Panic!")
           .buttons(MessageDialogButtons::Ok);
 

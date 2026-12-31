@@ -16,8 +16,8 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>
  */
 import { steamInstallPath } from "@stores/AppState";
-import { invoke } from "@tauri-apps/api/core";
-import type { ChangedPath, CleanConflict, GameStruct, LibraryCacheEntry, LocalConfigEntry, SteamClientFilterData, SteamUser } from "@types";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import type { ChangedPath, CleanConflict, GameStruct, LibraryCacheEntry, LocalConfigEntry, SteamClientFilterData, SteamUser, UpdateInfo, UpdateProgress } from "@types";
 import { get } from "svelte/store";
 
 /**
@@ -297,6 +297,29 @@ export class RustInterop {
    */
   static async writeAppTiles(appIconsPaths: Record<string, string>, appTilePaths: Record<string, string>): Promise<string[]> {
     return JSON.parse(await invoke<string>("write_app_tiles", { newTilesStr: JSON.stringify(appIconsPaths), tilePathsStr: JSON.stringify(appTilePaths) }));
+  }
+
+  /**
+   * Looks for a new version of the app.
+   * @returns The new version, or null if there is none.
+   */
+  static async checkForUpdate(): Promise<UpdateInfo | null> {
+    return await invoke<UpdateInfo | null>("check_for_update");
+  }
+
+  /**
+   * Downloads the version found by `checkForUpdate`.
+   * @param onProgress Called with the number of bytes.
+   */
+  static async downloadUpdate(onProgress: (progress: UpdateProgress) => void): Promise<void> {
+    await invoke("download_update", { onProgress: new Channel<UpdateProgress>(onProgress) });
+  }
+
+  /**
+   * Installs the downloaded version and restarts the app.
+   */
+  static async installUpdate(): Promise<void> {
+    await invoke("install_update");
   }
 
   /**

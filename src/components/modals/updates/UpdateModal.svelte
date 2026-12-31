@@ -1,16 +1,14 @@
 <script lang="ts">
-  import { relaunch } from "@tauri-apps/plugin-process";
   import { open as openLink } from "@tauri-apps/plugin-shell";
   import MarkdownIt from "markdown-it";
 
   import { showUpdateModal, updateManifest } from "@stores/Modals";
 
-  import { LogController } from "@controllers";
+  import { LogController, RustInterop } from "@controllers";
   import { scrollShadow } from "@directives";
   import { Button } from "@interactables";
   import { ProgressIndicator } from "@layout";
-  import { showErrorSnackbar } from "@stores/AppState";
-  import type { DownloadEvent } from "@tauri-apps/plugin-updater";
+  import { canSave, showErrorSnackbar } from "@stores/AppState";
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import ModalBody from "../modal-utils/ModalBody.svelte";
@@ -19,7 +17,7 @@
   let open = $state(true);
 
   const mdIt = new MarkdownIt({
-    html: true,
+    html: false,
     linkify: true,
   });
 
@@ -65,43 +63,46 @@
     open = false;
   }
 
-  function downloadUpdate() {
-    LogController.log(
-      `Downloading update v${$updateManifest!.version}, released on ${$updateManifest!.date}.`,
-    );
+  /**
+   * Downloads the update, or opens its page if it has to be installed by hand.
+   */
+  async function downloadUpdate(): Promise<void> {
+    if (!$updateManifest!.canInstall) {
+      openLink($updateManifest!.pageUrl);
+      open = false;
+      return;
+    }
+
+    LogController.log(`Downloading update v${$updateManifest!.version}.`);
+    contentLength = 0;
+    downloaded = 0;
+    step = "download";
 
     try {
-      $updateManifest!.download((event: DownloadEvent) => {
-        switch (event.event) {
-          case "Started":
-            contentLength = event.data.contentLength!;
-            downloaded = 0;
-            step = "download";
-            break;
-          case "Progress":
-            downloaded += event.data.chunkLength!;
-            break;
-          case "Finished":
-            step = "restart";
-            break;
-        }
+      await RustInterop.downloadUpdate((progress) => {
+        contentLength = progress.total;
+        downloaded = progress.downloaded;
       });
+      step = "restart";
     } catch (e: any) {
       $showErrorSnackbar({ message: "Failed to download update!" });
+      step = "changelog";
     }
   }
 
+  /**
+   * Installs the update. This closes the app.
+   */
   async function installUpdate(): Promise<void> {
-    LogController.log(
-      `Installing update v${$updateManifest!.version}, released on ${$updateManifest!.date}.`,
-    );
+    LogController.log(`Installing update v${$updateManifest!.version}.`);
 
-    // Install the update. This will also restart the app on Windows!
-    await $updateManifest!.install();
-
-    // On macOS and Linux you will need to restart the app manually.
-    // You could use this step to display another confirmation dialog.
-    await relaunch();
+    try {
+      await RustInterop.installUpdate();
+    } catch (e: any) {
+      LogController.error(`Failed to install update: ${e?.message ?? e}`);
+      $showErrorSnackbar({ message: "Failed to install update!" });
+      open = false;
+    }
   }
 
   onMount(() => {
@@ -164,7 +165,7 @@
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div class="release-notes" onclick={linkClick}>
               {@html mdIt.render(
-                $updateManifest?.body ?? "No update details found",
+                $updateManifest?.notes || "No update details found",
               )}
             </div>
           </div>
@@ -178,6 +179,9 @@
       {:else}
         <div class="complete-message" in:fade={{ duration: 300 }}>
           Steam Art Manager needs to restart. Would you like to restart now?
+          {#if $canSave}
+            Your unsaved changes will be lost.
+          {/if}
         </div>
       {/if}
     </div>
@@ -198,7 +202,13 @@
     </div>
     <div class="side">
       {#if step === "changelog"}
-        <Button label="Download" onClick={downloadUpdate} width="100%" />
+        <Button
+          label={$updateManifest?.canInstall
+            ? "Download"
+            : "Open Download Page"}
+          onClick={downloadUpdate}
+          width="100%"
+        />
       {:else if step === "restart"}
         <Button label="Yes" onClick={installUpdate} width="100%" />
       {/if}
