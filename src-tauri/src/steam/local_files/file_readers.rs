@@ -12,7 +12,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use keyvalues_parser::{Vdf, parse};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use tauri::AppHandle;
 
@@ -230,50 +230,52 @@ pub async fn get_installed_appids(app_handle: AppHandle, steam_path: String) -> 
 
     if libraryfolders_path.as_path().exists() {
         logger::log_core(&app_handle, "libraryfolders.vdf exists, reading...", 0);
-        let libraryfolders_contents: String = fs::read_to_string(libraryfolders_path)
-            .expect("libraryfolders.vdf should have existed.")
-            .parse()
-            .expect("File should have been a text file.");
+        let contents = fs::read_to_string(libraryfolders_path).unwrap_or_default();
+        let appids = read_installed_appids(&contents).unwrap_or_else(|| {
+            logger::log_core(&app_handle, "libraryfolders.vdf can't be read.", 1);
+            return Vec::new();
+        });
 
-        let mut appids: Vec<String> = Vec::new();
-
-        let vdf = parse(&libraryfolders_contents)
-            .map(Vdf::from)
-            .expect("libraryfolders.vdf should have been parsable.");
-
-        let root = vdf
-            .value
-            .get_obj()
-            .expect("should have been able to get library folders obj.");
-
-        for (_, library_value) in root.clone().0 {
-            let library = match library_value[0].get_obj() {
-                Some(v) => v,
-                None => continue,
-            };
-
-            if let Some(apps) = library.get("apps") {
-                let apps_list = apps[0]
-                    .get_obj()
-                    .expect("Should have been able to convert library apps to obj.");
-
-                for (app_id, _) in apps_list.clone().0 {
-                    appids.push(app_id.into_owned());
-                }
-            }
-        }
-
-        return serde_json::to_string(&appids)
-            .expect("Should have been able to serialize libraryfolders vdf to string.");
+        return json!(appids).to_string();
     } else {
         logger::log_core(&app_handle, "libraryfolders.vdf does not exist.", 0);
         return "[]".to_owned();
     }
 }
 
+/// Gets the ids of all apps listed in the libraryfolders.vdf.
+fn read_installed_appids(contents: &str) -> Option<Vec<String>> {
+    let vdf = parse(contents).map(Vdf::from).ok()?;
+    let mut appids: Vec<String> = Vec::new();
+
+    for libraries in vdf.value.get_obj()?.0.values() {
+        let apps = libraries
+            .first()
+            .and_then(|library| library.get_obj())
+            .and_then(|library| library.get("apps"))
+            .and_then(|apps| apps.first())
+            .and_then(|apps| apps.get_obj());
+
+        if let Some(apps) = apps {
+            appids.extend(apps.0.keys().map(|app_id| app_id.to_string()));
+        }
+    }
+
+    return Some(appids);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn broken_library_folders_are_no_crash() {
+        let contents = "\"libraryfolders\"\n{\n\t\"contentstatsid\"\t\"1\"\n\t\"0\"\n\t{\n\t\t\"apps\"\n\t\t{\n\t\t\t\"10\"\t\"5\"\n\t\t}\n\t}\n\t\"1\"\n\t{\n\t\t\"apps\"\t\"\"\n\t}\n}\n";
+
+        assert_eq!(read_installed_appids(contents), Some(vec!["10".to_owned()]));
+        assert_eq!(read_installed_appids(""), None);
+        assert_eq!(read_installed_appids(&contents[..60]), None);
+    }
 
     #[test]
     fn steam_users_with_special_names_are_read() {
