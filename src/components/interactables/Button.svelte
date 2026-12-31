@@ -24,6 +24,7 @@
   class:warn
   class:highlight
   class:disabled
+  {disabled}
   style:padding
   style:width
   onclick={onClick}

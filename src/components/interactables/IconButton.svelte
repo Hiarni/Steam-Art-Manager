@@ -42,6 +42,7 @@
     class:grey-highlight={greyHighlight}
     class:highlight
     class:disabled
+    {disabled}
     style="width: {width}; height: {height}; padding: {padding}"
     onclick={onClick}
     use:AppController.tippy={{
@@ -60,6 +61,7 @@
     class:grey-highlight={greyHighlight}
     class:highlight
     class:disabled
+    {disabled}
     style="width: {width}; height: {height}; padding: {padding}"
     onclick={onClick}
   >

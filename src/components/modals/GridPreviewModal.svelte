@@ -12,6 +12,7 @@
     steamGames,
   } from "@stores/AppState";
   import { gridModalInfo, showGridModal } from "@stores/Modals";
+  import { open } from "@tauri-apps/plugin-shell";
   import { GridTypes, type SGDBImage } from "@types";
   import { PREVIEW_GRID_DIMENSIONS } from "@utils";
   import Lazy from "svelte-lazy";
@@ -31,7 +32,7 @@
   }
 
   const mdIt = new MarkDownIt({
-    html: true,
+    html: false,
     linkify: true,
   });
 

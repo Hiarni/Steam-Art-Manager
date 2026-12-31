@@ -83,7 +83,7 @@
       onClick={() => {
         currentPage++;
       }}
-      disabled={currentPage === finalPage - 1}
+      disabled={currentPage >= finalPage - 1}
       padding={"0.25rem"}
     >
       <RightChevron style="height: 1rem; width: 1rem;" />
@@ -93,7 +93,7 @@
       onClick={() => {
         currentPage = finalPage - 1;
       }}
-      disabled={currentPage === finalPage - 1}
+      disabled={currentPage >= finalPage - 1}
       padding={"0.25rem"}
     >
       <RightDoubleChevron style="height: 1rem; width: 1rem;" />
